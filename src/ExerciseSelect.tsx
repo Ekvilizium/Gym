@@ -1,7 +1,8 @@
+import {Icon} from './design/icons';
 import {exerciseMedia} from './exercise-media';
 import {matchesExercise,lookup} from './exerciseDatabase';
 import {useState,useEffect,useMemo} from 'react';import {createPortal} from 'react-dom';import ExerciseArt from './ExerciseArt';import {muscleInfo} from './exerciseCatalog';
-export function Eye(){return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" style={{flexShrink:0}} aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>}
+export function Eye(){return <Icon name="eye"/>}
 export function Preview({name}:{name:string}){const m=muscleInfo(name);return <div><p>Основная группа: {m.primary}{m.secondary.length?' · Дополнительно: '+m.secondary.join(', '):''}</p><ExerciseArt name={name}/><p><a href={'https://www.youtube.com/results?search_query='+encodeURIComponent(name+' техника выполнения')} target="_blank" rel="noopener noreferrer">Видео техники ↗</a></p></div>}
 export function ExerciseRow({name,caption}:{name:string;caption?:string}){return <details style={{margin:'8px 0'}}><summary style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,listStyle:'none',minHeight:44,cursor:'pointer'}}><span>{caption||name}</span><Eye/></summary><Preview name={name}/></details>}
 

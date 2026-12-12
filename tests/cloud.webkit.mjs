@@ -169,6 +169,10 @@ try {
     await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
     assert.equal(new URL(page.url()).pathname,'/Gym/');
     assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
+    const loginButton=accountPanel(page).getByRole('button',{name:'Войти через Google'});
+    assert.equal(await loginButton.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(255, 91, 46)');
+    const appleIcon=page.locator('link[rel="apple-touch-icon"]');
+    assert.equal(await appleIcon.getAttribute('href'),'./next/assets/gym-apple-touch.png');
     console.log('PASS public root opens the required login screen');
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/sw.js'),null,{timeout:20000});
     await context.setOffline(true);
@@ -257,6 +261,16 @@ try {
   await newPage.getByRole('button',{name:'Отменить выполнение'}).first().waitFor();
   assert.equal(await newPage.getByLabel('Повторения',{exact:true}).first().inputValue(),'8');
   console.log('PASS cloud diary restores on a device with no prior storage');
+
+  await newPage.locator('.workout-date').click();
+  const dateSheet=newPage.getByRole('dialog',{name:'Календарь тренировок'});
+  await dateSheet.getByRole('button',{name:'Выбрать 12.12.2026'}).waitFor();
+  await dateSheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await newPage.getByRole('button',{name:'+ Добавить упражнение',exact:true}).click();
+  const exerciseSheet=newPage.getByRole('dialog',{name:'Добавить упражнение',exact:true});
+  await exerciseSheet.getByRole('button',{name:'Сохранить',exact:true}).waitFor();
+  await exerciseSheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+  console.log('PASS the detailed workout opens the redesigned calendar and exercise sheets');
 
   await newPage.emulateMedia({reducedMotion:'reduce'});
   await newPage.getByRole('button',{name:/Пошаговая тренировка/}).click();

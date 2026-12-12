@@ -182,8 +182,22 @@
 .gym-settings-stack, .gym-settings-stack form { display: grid; gap: 12px; }
 .gym-settings-stack .gym-tabs { background: var(--gym-bg); }
 .gym-auth { display: grid; align-content: center; justify-items: start; gap: 16px; width: min(100%,440px); min-height: 100dvh; margin-inline: auto; padding: max(20px,env(safe-area-inset-top)) 24px max(20px,env(safe-area-inset-bottom)); }
-.gym-auth .card, .gym-auth .gym-skeleton { width: 100%; }
-.gym-auth .card p { margin-top: 0; color: var(--gym-muted); }
+.gym-auth .gym-card, .gym-auth .gym-skeleton { width: 100%; }
+.gym-auth .gym-card p { color: var(--gym-muted); }
+.gym-account-panel { display: grid; gap: 8px; }
+.gym-account-panel > p { margin: 0; overflow-wrap: anywhere; }
+.gym-diary-notice { width: min(calc(100% - 40px),600px); margin-inline: auto; }
+.gym-diary-notice p { margin: 0 0 8px; }
+.gym-diary-notice > button + button { margin-left: 8px; }
+.gym-workout-journal { padding-bottom: 12px; }
+.gym-workout-journal .rest-dock { box-shadow: none; }
+.gym-workout-journal .workoutCard .exercise-actions { background: var(--gym-surface); border-color: var(--gym-line); box-shadow: none; }
+.gym-workout-journal .workoutCard .exercise-menu summary { width: 48px; height: 48px; }
+.gym-workout-journal .gym-undo { margin-bottom: 4px; }
+.gym-model-stage { position: relative; height: clamp(260px,45dvh,400px); overflow: hidden; border-radius: var(--gym-control); background: var(--gym-raised); }
+.gym-model-host, .gym-model-stage > .gym-skeleton { position: absolute; inset: 0; }
+.gym-model-host { touch-action: none; }
+.gym-model-stage canvas { display: block; }
 body:has(.gym-app,.gym-auth) dialog { background: var(--gym-surface); color: var(--gym-text); border: 0; border-radius: var(--gym-card); font-family: var(--gym-font); }
 body:has(.gym-app,.gym-auth) dialog::backdrop { background: var(--gym-scrim); }
 body:has(.gym-app) .exercise-browser { background: var(--gym-bg); color: var(--gym-text); }
