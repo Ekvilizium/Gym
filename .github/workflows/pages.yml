@@ -19,7 +19,7 @@ jobs:
           ref: main
       - run: |
           mkdir -p site
-          cp index.html sw.js icon.svg manifest.webmanifest diary-*.js site/
+          cp icon.svg manifest.webmanifest site/
           cp -r exercise-media site/
       - uses: actions/checkout@v4
         with:
@@ -33,6 +33,8 @@ jobs:
           VITE_GYM_SUPABASE_URL: ${{ vars.GYM_SUPABASE_URL }}
           VITE_GYM_SUPABASE_PUBLISHABLE_KEY: ${{ vars.GYM_SUPABASE_PUBLISHABLE_KEY }}
         run: |
+          test -n "$VITE_GYM_SUPABASE_URL"
+          test -n "$VITE_GYM_SUPABASE_PUBLISHABLE_KEY"
           npm install
           npm test
           npm run build
@@ -40,6 +42,8 @@ jobs:
           mkdir -p site/next
           cp -r react-source/dist/assets site/next/
           cp react-source/dist/next.html site/next/index.html
+          sed -e 's|\./assets/gym\.webmanifest|./manifest.webmanifest|g' -e 's|\./assets/|./next/assets/|g' react-source/dist/next.html > site/index.html
+          cp react-source/preview-sw.js site/sw.js
           cp react-source/preview-sw.js site/next/sw.js
           mkdir -p site/next/models
           curl --fail --location --retry 3 'https://raw.githubusercontent.com/Charleeh/ecorche/320805e06aee51e2e6f6b22533eb2a59d43f2d4d/model/ecorche.meshopt.glb' -o site/next/models/ecorche.meshopt.glb
