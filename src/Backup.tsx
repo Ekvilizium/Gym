@@ -1,3 +1,5 @@
+import {Button, Card} from './design/components';
+import {ScreenHeading} from './design/screens';
 import { useState } from 'react';
 import { defaultPlan } from './bootstrap';
 import { parseBackup, parsePhotos, type EncodedPhoto } from './diary-format.js';
@@ -121,18 +123,18 @@ export default function Backup({ damaged = false, account }: {damaged?: boolean;
   }
 
   return <section>
-    <h1>Резервная копия</h1>
-    <div className="card">
+    <ScreenHeading title="Резервная копия"/>
+    <Card>
       <h2>Все данные в одном файле</h2>
       <p>{account ? 'Тренировки, программы, питание, профиль и замеры.' : 'Тренировки, программы, питание, профиль, замеры и фотографии.'} Файл содержит личные данные.</p>
       {damaged
-        ? <button className="primary wide" onClick={exportDamaged}>Скачать повреждённые данные</button>
-        : <button className="primary wide" disabled={busy} onClick={() => void exportAll()}>Скачать полную копию</button>}
-    </div>
-    <div className="card">
+        ? <Button tone="primary" className="gym-full-button" onClick={exportDamaged}>Скачать повреждённые данные</Button>
+        : <Button tone="primary" className="gym-full-button" disabled={busy} onClick={() => void exportAll()}>Скачать полную копию</Button>}
+    </Card>
+    <Card>
       <h2>Восстановление</h2>
       <p>{account ? 'Записи из файла добавляются к облачному дневнику. Фото останутся в исходном файле.' : 'Перед заменой дневника сохраняется копия. Существующие фотографии остаются.'}</p>
-      {!account && <button className="wide" disabled={busy} onClick={() => void exportBeforeImport()}>Копия до последнего импорта</button>}
+      {!account && <Button className="gym-full-button" disabled={busy} onClick={() => void exportBeforeImport()}>Копия до последнего импорта</Button>}
       <label>Восстановить из JSON
         <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
           const file = event.target.files?.[0];
@@ -140,7 +142,7 @@ export default function Backup({ damaged = false, account }: {damaged?: boolean;
           if (file) void restore(file);
         }}/>
       </label>
-    </div>
+    </Card>
     <p role="status">{busy ? 'Обработка…' : message}</p>
   </section>;
 }

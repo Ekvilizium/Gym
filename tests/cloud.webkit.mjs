@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { devices, webkit } from 'playwright';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages = process.env.GYM_PAGES_DIR;
+const captures = process.env.GYM_SCREEN_CAPTURES;
 const parent = resolve(tmpdir());
 const prefix = 'gym-cloud-browser-';
 const dist = await mkdtemp(join(parent,prefix));
@@ -111,7 +112,21 @@ const origin = 'http://127.0.0.1:'+server.address().port;
 const start = origin+'/Gym/next/';
 const accountPanel = page => page.getByRole('region',{name:'Облачный дневник'});
 const profile = page => page.getByRole('button',{name:'Профиль',exact:true}).click();
-const nav = (page,name) => page.locator('.react-switch').getByRole('button',{name:new RegExp(name)}).click();
+const nav = page => page.getByRole('navigation',{name:'Навигация',exact:true});
+async function workout(page) {
+  if (!await nav(page).isVisible()) await page.getByRole('button',{name:'Назад',exact:true}).click();
+  await nav(page).getByRole('button',{name:'Сегодня',exact:true}).click();
+  await page.getByRole('button',{name:'Открыть журнал подходов'}).click();
+  await page.getByRole('button',{name:/Пошаговая тренировка/}).waitFor();
+  assert.equal(await nav(page).count(),0);
+}
+
+async function capture(page,file) {
+  if (!captures) return;
+  await mkdir(captures,{recursive:true});
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:join(captures,file+'.png'),animations:'disabled',scale:'css'});
+}
 const time = new Date('2026-12-12T12:00:00Z');
 let browser;
 
@@ -140,7 +155,7 @@ try {
     stdio:'inherit',
   });
   browser = await webkit.launch();
-  const context = await browser.newContext({...devices['iPhone 13'],timezoneId:'UTC'});
+  const context = await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},timezoneId:'UTC'});
   const legacy = await readFile(join(root,'tests/fixtures/root-v3.json'),'utf8');
   await context.addInitScript(({key,snapshot}) => {
     if (!sessionStorage.getItem('fixture-seeded')) {
@@ -154,6 +169,10 @@ try {
     await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
     assert.equal(new URL(page.url()).pathname,'/Gym/');
     assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
+    const loginButton=accountPanel(page).getByRole('button',{name:'Войти через Google'});
+    assert.equal(await loginButton.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(255, 91, 46)');
+    const appleIcon=page.locator('link[rel="apple-touch-icon"]');
+    assert.equal(await appleIcon.getAttribute('href'),'./next/assets/gym-apple-touch.png');
     console.log('PASS public root opens the required login screen');
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/sw.js'),null,{timeout:20000});
     await context.setOffline(true);
@@ -181,7 +200,7 @@ try {
   assert.ok(records.get(first)['2026-12-11|base|d0']);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/next/sw.js'),null,{timeout:20000});
   await context.setOffline(true);
-  await nav(page,'Зал');
+  await workout(page);
   await page.getByLabel('Вес',{exact:true}).first().fill('65');
   await page.getByLabel('Повторения',{exact:true}).first().fill('8');
   await page.getByRole('button',{name:'Отметить подход выполненным'}).first().click();
@@ -205,7 +224,7 @@ try {
   await context.addCookies([{name:'fixture-account',value:'b',url:origin}]);
   await signIn(page,'two@example.test');
   await page.clock.setFixedTime(new Date('2026-12-12T23:55:00Z'));
-  await nav(page,'Зал');
+  await workout(page);
   assert.equal(await page.getByRole('button',{name:'Отменить выполнение'}).count(),0);
   assert.deepEqual(records.get(second),{});
   console.log('PASS distinct accounts on the same device do not share workouts');
@@ -221,7 +240,7 @@ try {
   assert.equal(records.get(second)[newWorkout],undefined);
   console.log('PASS a new workout is saved under the new date after midnight');
   const [token,user] = [...tokens.entries()].find(([,value]) => value.id === second);
-  const nonGoogle = await browser.newContext({...devices['iPhone 13'],timezoneId:'UTC'});
+  const nonGoogle = await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},timezoneId:'UTC'});
   await nonGoogle.addInitScript(({token,user}) => {
     localStorage.setItem('gym-google-session-v1', JSON.stringify({
       access_token:token, refresh_token:'different-sign-in-provider', expires_at:Math.floor(Date.now()/1000)+3600,
@@ -235,13 +254,23 @@ try {
   console.log('PASS an existing email-only session cannot open the diary');
   await context.close();
 
-  const fresh = await browser.newContext({...devices['iPhone 13'],timezoneId:'UTC'});
+  const fresh = await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},timezoneId:'UTC'});
   const newPage = await pageFor(fresh,'a');
   await signIn(newPage,'one@example.test');
-  await nav(newPage,'Зал');
+  await workout(newPage);
   await newPage.getByRole('button',{name:'Отменить выполнение'}).first().waitFor();
   assert.equal(await newPage.getByLabel('Повторения',{exact:true}).first().inputValue(),'8');
   console.log('PASS cloud diary restores on a device with no prior storage');
+
+  await newPage.locator('.workout-date').click();
+  const dateSheet=newPage.getByRole('dialog',{name:'Календарь тренировок'});
+  await dateSheet.getByRole('button',{name:'Выбрать 12.12.2026'}).waitFor();
+  await dateSheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await newPage.getByRole('button',{name:'+ Добавить упражнение',exact:true}).click();
+  const exerciseSheet=newPage.getByRole('dialog',{name:'Добавить упражнение',exact:true});
+  await exerciseSheet.getByRole('button',{name:'Сохранить',exact:true}).waitFor();
+  await exerciseSheet.getByRole('button',{name:'Закрыть',exact:true}).click();
+  console.log('PASS the detailed workout opens the redesigned calendar and exercise sheets');
 
   await newPage.emulateMedia({reducedMotion:'reduce'});
   await newPage.getByRole('button',{name:/Пошаговая тренировка/}).click();
@@ -279,6 +308,125 @@ try {
   assert.equal(savedExercise.note,'Тестовая заметка');
   assert.equal(records.get(first)[newWorkout].value.finished,true);
   console.log('PASS the redesigned workout records a set with buttons and saves a note with reduced motion');
+
+  const bottom = nav(newPage);
+  assert.deepEqual(await bottom.getByRole('button').allTextContents(),['Сегодня','Прогресс','Программы']);
+  await bottom.getByRole('button',{name:'Сегодня',exact:true}).click();
+  await newPage.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+  await capture(newPage,'01-today');
+  await bottom.getByRole('button',{name:'Прогресс',exact:true}).click();
+  await newPage.getByRole('heading',{name:'Прогресс',exact:true}).waitFor();
+  assert.equal(await newPage.locator('.gym-heatmap span').count(),84);
+  await capture(newPage,'02-progress');
+  await newPage.getByRole('button',{name:'История упражнения',exact:true}).click();
+  const historyPanel = newPage.getByRole('dialog',{name:'История упражнения'});
+  await historyPanel.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await newPage.getByRole('button',{name:'Календарь тренировок'}).click();
+  await newPage.getByRole('heading',{name:'Календарь тренировок'}).waitFor();
+  await capture(newPage,'03-calendar');
+  await newPage.getByRole('button',{name:'Назад',exact:true}).click();
+  await newPage.getByRole('button',{name:/^Нагрузка по мышцам/}).click();
+  await newPage.getByRole('heading',{name:'Анатомия нагрузки'}).waitFor();
+  await capture(newPage,'10-muscles');
+
+  await bottom.getByRole('button',{name:'Программы',exact:true}).click();
+  await newPage.getByRole('heading',{name:'Программы',exact:true}).waitFor();
+  await capture(newPage,'04-programs');
+  await newPage.getByRole('button',{name:'Шаблоны',exact:true}).click();
+  await newPage.getByRole('button',{name:'Посмотреть',exact:true}).first().click();
+  await newPage.getByRole('dialog',{name:'Старт в зале'}).getByRole('button',{name:'Закрыть',exact:true}).click();
+  await capture(newPage,'11-templates');
+  await newPage.getByRole('button',{name:'Мои программы',exact:true}).click();
+  await newPage.getByRole('button',{name:/^Библиотека упражнений/}).click();
+  await newPage.getByRole('heading',{name:'Упражнения',exact:true}).waitFor();
+  await newPage.getByRole('searchbox',{name:'Поиск упражнения'}).fill('Жим штанги лёжа');
+  await capture(newPage,'05-library');
+  await newPage.getByRole('button',{name:/^Жим штанги лёжа/}).first().click();
+  const techniquePanel=newPage.getByRole('dialog',{name:'Жим штанги лёжа',exact:true});
+  await techniquePanel.getByRole('button',{name:'В избранное'}).click();
+  await techniquePanel.getByRole('button',{name:'Закрыть',exact:true}).click();
+
+  await profile(newPage);
+  await newPage.getByRole('heading',{name:'Профиль',exact:true}).waitFor();
+  await capture(newPage,'06-profile');
+  await newPage.getByRole('button',{name:'Фото прогресса',exact:true}).click();
+  await newPage.getByRole('heading',{name:'Фото прогресса',exact:true}).waitFor();
+  assert.equal(await newPage.getByRole('img',{name:'Фото прогресса',exact:true}).count(),0);
+  await newPage.getByLabel('Открыть файлы').setInputFiles({name:'gym-local.json',mimeType:'application/json',buffer:Buffer.from(legacy)});
+  await newPage.getByRole('img',{name:'Фото прогресса',exact:true}).waitFor();
+  await capture(newPage,'12-photos');
+  await newPage.getByRole('button',{name:'Назад',exact:true}).click();
+  for (const [link,heading] of [['Замеры тела','Замеры тела'],['Питание','Питание'],['Помощник','Помощник'],['Резервная копия','Резервная копия']]) {
+    await newPage.getByRole('button',{name:link,exact:true}).click();
+    await newPage.getByRole('heading',{name:heading,exact:true}).waitFor();
+    await capture(newPage,{'Замеры тела':'13-measurements','Питание':'14-nutrition','Помощник':'15-coach','Резервная копия':'16-backup'}[link]);
+    await newPage.getByRole('button',{name:'Назад',exact:true}).click();
+  }
+  await newPage.getByRole('button',{name:'Настройки',exact:true}).click();
+  await newPage.getByRole('button',{name:'Светлая',exact:true}).click();
+  await newPage.waitForFunction(()=>document.documentElement.dataset.theme==='light');
+  await capture(newPage,'07-settings-light');
+  await bottom.getByRole('button',{name:'Сегодня',exact:true}).click();
+  const cta=newPage.locator('.gym-home .gym-page-action .gym-button--primary');
+  assert.equal(await cta.evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(192, 55, 21)');
+  assert.ok((await cta.boundingBox()).y > 844*2/3);
+  await capture(newPage,'08-today-light');
+  if(captures) {
+    for(const [tab,shot] of [['Прогресс','after-progress-light'],['Программы','after-programs-light']]) {
+      await bottom.getByRole('button',{name:tab,exact:true}).click();
+      await newPage.getByRole('heading',{name:tab,exact:true}).waitFor();
+      await capture(newPage,shot);
+    }
+    await profile(newPage);
+    await newPage.getByRole('heading',{name:'Профиль',exact:true}).waitFor();
+    await capture(newPage,'after-profile-light');
+  }
+  console.log('PASS redesigned sections, profile routes, private photo preview, mobile navigation and light theme with reduced motion');
+
+  await bottom.getByRole('button',{name:'Программы',exact:true}).click();
+  await newPage.getByRole('button',{name:'Копировать',exact:true}).first().click();
+  await newPage.getByRole('textbox',{name:'Название программы'}).fill('Проверка редактора');
+  await newPage.getByRole('button',{name:/^Выбрать упражнение/}).click();
+  const picker=newPage.getByRole('dialog',{name:'Выбор упражнения'});
+  await picker.getByRole('textbox',{name:'Поиск упражнения'}).fill('Жим ногами');
+  await picker.getByRole('button',{name:/^Жим ногами/}).first().click();
+  await picker.getByRole('button',{name:/^Добавить выбранные/}).click();
+  const items=newPage.locator('[data-sort-row]');
+  const firstExercise=items.nth(0).locator('.plan-ex-title');
+  assert.match(await firstExercise.innerText(),/^Жим штанги лёжа/);
+  const handle=items.nth(0).getByRole('button',{name:/^Перетащить/});
+  await handle.scrollIntoViewIfNeeded();
+  const from=await handle.boundingBox();
+  const target=await items.nth(1).boundingBox();
+  await newPage.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await newPage.mouse.down();
+  await newPage.mouse.move(from.x+from.width/2,target.y+target.height/2,{steps:6});
+  await newPage.mouse.up();
+  await firstExercise.getByText('Жим ногами',{exact:true}).waitFor();
+  await capture(newPage,'09-plan-editor');
+  await newPage.getByRole('button',{name:'Настройки Жим ногами',exact:true}).click();
+  await newPage.getByLabel('Тип упражнения').selectOption('time');
+  await newPage.getByRole('button',{name:'Сохранить программу'}).click();
+  await newPage.getByRole('heading',{name:'Проверка редактора',exact:true}).waitFor();
+  await profile(newPage);
+  await accountPanel(newPage).getByText('Сохранено в облаке',{exact:true}).waitFor();
+  const edited=records.get(first)['@settings'].value.plans.find(plan=>plan.name==='Проверка редактора');
+  assert.deepEqual(edited.days[0].ex.map(exercise=>exercise.name),['Жим ногами','Жим штанги лёжа']);
+  assert.equal(edited.days[0].ex[0].mode,'time');
+  console.log('PASS drag reorders an exercise and the saved program keeps the new order');
+
+  await bottom.getByRole('button',{name:'Сегодня',exact:true}).click();
+  await newPage.getByRole('button',{name:'Начать тренировку',exact:true}).click();
+  const timed = newPage.getByRole('dialog',{name:'Пошаговая тренировка'});
+  await timed.getByRole('heading',{name:'Жим ногами',exact:true}).waitFor();
+  await timed.getByLabel('Фактическое время, сек.').fill('12');
+  await timed.getByRole('button',{name:'Записать подход',exact:true}).click();
+  await timed.getByRole('heading',{name:'Время отдыха'}).waitFor();
+  await timed.getByRole('button',{name:'Выйти в список'}).click();
+  await profile(newPage);
+  await accountPanel(newPage).getByText('Сохранено в облаке',{exact:true}).waitFor();
+  assert.equal(records.get(first)['2026-12-12|'+edited.id+'|'+edited.days[0].id].value.ex[0].rows[0].seconds,12);
+  console.log('PASS the redesigned timed exercise saves the elapsed seconds');
 } finally {
   await browser?.close();
   server.closeAllConnections();

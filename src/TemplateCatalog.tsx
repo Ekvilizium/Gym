@@ -1,3 +1,7 @@
+import {exerciseMedia} from './exercise-media';
+import {Button,Card,Sheet,Skeleton} from './design/components';
+import {EmptyState} from './design/screens';
+import {Icon} from './design/icons';
 import {readDiaryRaw,writeDiary} from './diary-store.js';
 import {ExerciseRow} from './ExerciseSelect';
 import {useState} from 'react';import ExerciseArt from './ExerciseArt';
@@ -20,7 +24,68 @@ templates.push(...([
 ['Руки · бицепс и трицепс','Руки',[9,11,10],9],
 ['Грудь · дома','Грудь',[21,1],1]
 ] as [string,string,number[],number][]).map(([name,goal,ids,cover])=>t(name,'Точечные тренировки',goal,'Начальный',[[goal,ids]],cover,name==='Грудь · дома'?'Гантели и скамья':'Зал')));
-const coverPhotos:Record<string,string>={"Жим штанги лёжа":"Barbell_Bench_Press_-_Medium_Grip","Жим гантелей под углом 30°":"Incline_Dumbbell_Press","Тяга верхнего блока":"Close-Grip_Front_Lat_Pulldown","Горизонтальная тяга блока":"Seated_Cable_Rows","Сведение рук в кроссовере":"Cable_Crossover","Разведение гантелей в стороны":"Side_Lateral_Raise","Разгибание рук с канатом":"Triceps_Pushdown_-_Rope_Attachment","Разгибание рук из-за головы":"Cable_Rope_Overhead_Triceps_Extension","Подъём гантелей на бицепс":"Dumbbell_Bicep_Curl","Жим ногами":"Leg_Press","Подтягивания или тяга верхнего блока":"Pullups","Тяга Т-грифа с упором грудью":"Lying_T-Bar_Row","Жим гантелей на наклонной скамье":"Incline_Dumbbell_Press","Жим гантелей сидя":"Dumbbell_Shoulder_Press","Обратная бабочка":"Reverse_Flyes","Подъём EZ-штанги на бицепс":"EZ-Bar_Curl","Молотки с гантелями":"Hammer_Curls","Разгибание рук на блоке":"Triceps_Pushdown","Сгибание ног сидя":"Seated_Leg_Curl","Приседания или гакк-приседания":"Barbell_Squat","Болгарские выпады":"Split_Squat_with_Dumbbells","Разгибание ног":"Leg_Extensions","Ягодичный мост":"Barbell_Hip_Thrust","Подъём на носки":"Standing_Calf_Raises","Скручивания на блоке":"Cable_Crunch","Приседания":"Barbell_Squat","Тяга гантели в наклоне":"One-Arm_Dumbbell_Row"};function coverUrl(p:Template){const id=coverPhotos[names[p.cover]]||'Dumbbell_Shoulder_Press';return 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'+id+'/0.jpg'}
+const coverPhotos:Record<string,string>={"Жим штанги лёжа":"Barbell_Bench_Press_-_Medium_Grip","Жим гантелей под углом 30°":"Incline_Dumbbell_Press","Тяга верхнего блока":"Close-Grip_Front_Lat_Pulldown","Горизонтальная тяга блока":"Seated_Cable_Rows","Сведение рук в кроссовере":"Cable_Crossover","Разведение гантелей в стороны":"Side_Lateral_Raise","Разгибание рук с канатом":"Triceps_Pushdown_-_Rope_Attachment","Разгибание рук из-за головы":"Cable_Rope_Overhead_Triceps_Extension","Подъём гантелей на бицепс":"Dumbbell_Bicep_Curl","Жим ногами":"Leg_Press","Подтягивания или тяга верхнего блока":"Pullups","Тяга Т-грифа с упором грудью":"Lying_T-Bar_Row","Жим гантелей на наклонной скамье":"Incline_Dumbbell_Press","Жим гантелей сидя":"Dumbbell_Shoulder_Press","Обратная бабочка":"Reverse_Flyes","Подъём EZ-штанги на бицепс":"EZ-Bar_Curl","Молотки с гантелями":"Hammer_Curls","Разгибание рук на блоке":"Triceps_Pushdown","Сгибание ног сидя":"Seated_Leg_Curl","Приседания или гакк-приседания":"Barbell_Squat","Болгарские выпады":"Split_Squat_with_Dumbbells","Разгибание ног":"Leg_Extensions","Ягодичный мост":"Barbell_Hip_Thrust","Подъём на носки":"Standing_Calf_Raises","Скручивания на блоке":"Cable_Crunch","Приседания":"Barbell_Squat","Тяга гантели в наклоне":"One-Arm_Dumbbell_Row"};function coverUrl(p:Template){const id=coverPhotos[names[p.cover]]||'Dumbbell_Shoulder_Press';return exerciseMedia(id+'/0.jpg')}
 const schedule:Record<number,string[]>={1:['Понедельник'],2:['Понедельник','Четверг'],3:['Понедельник','Среда','Пятница'],4:['Понедельник','Вторник','Четверг','Пятница'],5:['Понедельник','Вторник','Среда','Пятница','Суббота'],6:['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота']};
 function days(p:Template){return p.blocks.map(([focus,ids],i)=>({id:'d'+i,name:schedule[p.blocks.length][i]+' · '+focus,focus,ex:ids.map((n,j)=>({id:'e'+j,name:names[n],sets:p.level==='Начальный'?2:3,reps:p.mode==='strength'&&j<2?'5–6':n===20||n===24?'12–15':j<2?'8–10':'10–15'}))}))}
-export default function TemplateCatalog({onAdd}:{onAdd:()=>void}){const [filter,setFilter]=useState('Все'),[goal,setGoal]=useState('Все'),[selected,setSelected]=useState<Template|null>(null),[error,setError]=useState('');function add(p:Template){try{const s=JSON.parse(readDiaryRaw()||'null');if(s?.version!==3||!Array.isArray(s.plans))throw Error();const id=crypto.randomUUID();s.plans.push({id,name:p.name,days:days(p)});s.active=id;writeDiary(s);setSelected(null);onAdd()}catch{setError('Не удалось сохранить программу')}}return <section><h2>Готовые программы · {templates.length}</h2><p className="muted">Авторские адаптации распространённых тренировочных сплитов. Любая программа доступна всем.</p><div className="grid"><label>Категория программы<select aria-label="Категория программы" value={filter} onChange={e=>setFilter(e.target.value)}>{['Все','Женские','Мужские','Универсальные','Точечные тренировки'].map(x=><option key={x} value={x}>{x==="Все"?"Все категории":x}</option>)}</select></label><label>Цель тренировки<select aria-label="Цель тренировки" value={goal} onChange={e=>setGoal(e.target.value)}>{['Все',...new Set(templates.map(p=>p.goal))].map(x=><option key={x} value={x}>{x==="Все"?"Все цели":x}</option>)}</select></label></div>{error&&<p role="alert">{error}</p>}<div className="grid">{templates.filter(p=>(filter==='Все'||p.audience===filter)&&(goal==='Все'||p.goal===goal)).map(p=><article className="card" key={p.name}><div style={{height:150,overflow:'hidden',borderRadius:8,background:'linear-gradient(135deg,#34444b,#18242c)',display:'flex',alignItems:'center',justifyContent:'center'}}><img loading="lazy" decoding="async" src={coverUrl(p)} alt={p.name+' — пример упражнения'} style={{width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 40%'}} onError={e=>{e.currentTarget.style.display='none'}}/></div><h3>{p.name}</h3><small>{p.level} · {p.blocks.length===1?"Короткий комплекс":p.blocks.length+" дн./нед."} · {p.equipment}</small><p>{p.goal}</p><button className="wide" onClick={()=>{setError('');setSelected(p)}}>Посмотреть</button></article>)}</div>{selected&&<div className="exercise-picker-backdrop" onClick={()=>setSelected(null)}><div className="card workout-calendar-dialog" role="dialog" aria-modal="true" aria-label={selected.name} onClick={e=>e.stopPropagation()}><button onClick={()=>setSelected(null)}>Закрыть ×</button><h2>{selected.name}</h2><ExerciseArt name={names[selected.cover]}/><p>{selected.level} · {selected.equipment}</p>{selected.blocks.length===1&&<p>Короткий комплекс: выполняй отдельно или добавляй к основной нагрузке с учётом восстановления. День можно изменить после добавления.</p>}{selected.goal==='Снижение веса'&&<p>Силовые помогают сохранять мышцы; снижение веса зависит от энергетического баланса.</p>}<p>Начинай с посильного веса, оставляя 2–3 повторения в запасе. Отдых 90–180 секунд, при тяжёлых подходах дольше.</p>{days(selected).map(d=><details key={d.id}><summary>{d.name}</summary>{d.ex.map(e=><ExerciseRow key={e.id} name={e.name} caption={e.name+" · "+e.sets+" × "+e.reps}/>)}</details>)}{error&&<p role="alert">{error}</p>}<button className="primary wide" onClick={()=>add(selected)}>Добавить и выбрать программу</button></div></div>}<details><summary>Источники и методика</summary><p>Адаптированные шаблоны, не дословные копии.</p><p><a href="https://www.muscleandfitness.com/workout-plan/workouts/workout-routines/complete-mf-beginners-training-guide-plan/" target="_blank" rel="noreferrer">Muscle & Fitness: тренировочные сплиты</a></p><p><a href="https://cdn.muscleandstrength.com/workouts/10-week-upper-lower-workout-for-women" target="_blank" rel="noreferrer">Muscle & Strength: верх/низ</a></p><p><a href="https://cdn.muscleandstrength.com/workouts/muscle-and-strength-womens-workout" target="_blank" rel="noreferrer">Muscle & Strength: женские программы</a></p><p><a href="https://acsm.org/wp-content/uploads/2026/03/Resistance-Training-Position-Stand-infographic.pdf" target="_blank" rel="noreferrer">ACSM: рекомендации по силовым тренировкам</a></p></details></section>}
+function TemplateCover({template}:{template:Template}) {
+  const [status,setStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
+  return <div className="gym-program-cover">
+    {status==='loading'&&<Skeleton label="Загружаем фото программы"/>}
+    {status!=='ready'&&<Icon name="lift"/>}
+    {status!=='unavailable'&&<img loading="lazy" decoding="async" src={coverUrl(template)} alt={template.name+' — пример упражнения'}
+      style={{opacity:status==='ready'?1:0}} onLoad={()=>setStatus('ready')} onError={()=>setStatus('unavailable')}/>}
+  </div>;
+}
+
+export default function TemplateCatalog({onAdd}:{onAdd:()=>void}) {
+  const [filter,setFilter]=useState('Все');
+  const [goal,setGoal]=useState('Все');
+  const [selected,setSelected]=useState<Template|null>(null);
+  const [error,setError]=useState('');
+  const filtered=templates.filter(item=>(filter==='Все'||item.audience===filter)&&(goal==='Все'||item.goal===goal));
+  function add(template:Template) {
+    try {
+      const raw=readDiaryRaw();
+      const state=JSON.parse(raw||'null');
+      if(state?.version!==3||!Array.isArray(state.plans))throw Error();
+      const id=crypto.randomUUID();
+      state.plans.push({id,name:template.name,days:days(template)});state.active=id;
+      writeDiary(state,raw);setSelected(null);onAdd();
+    } catch {setError('Не удалось сохранить программу.');}
+  }
+  return <section>
+    <div className="gym-form-grid">
+      <label>Категория<select aria-label="Категория программы" value={filter} onChange={event=>setFilter(event.target.value)}>
+        {['Все','Женские','Мужские','Универсальные','Точечные тренировки'].map(item=><option key={item} value={item}>{item==='Все'?'Все категории':item}</option>)}
+      </select></label>
+      <label>Цель<select aria-label="Цель тренировки" value={goal} onChange={event=>setGoal(event.target.value)}>
+        {['Все',...new Set(templates.map(item=>item.goal))].map(item=><option key={item} value={item}>{item==='Все'?'Все цели':item}</option>)}
+      </select></label>
+    </div>
+    <div className="gym-program-shelf">{filtered.map(template=><Card key={template.name}>
+      <TemplateCover template={template}/><h3>{template.name}</h3>
+      <small>{template.level} · {template.blocks.length===1?'Короткий комплекс':template.blocks.length+' дн./нед.'} · {template.equipment}</small>
+      <p>{template.goal}</p>
+      <Button className="gym-full-button" onClick={()=>{setError('');setSelected(template);}}>Посмотреть</Button>
+    </Card>)}</div>
+    {!filtered.length&&<EmptyState title="Подходящих шаблонов нет"><Button onClick={()=>{setFilter('Все');setGoal('Все');}}>Сбросить фильтры</Button></EmptyState>}
+    {selected&&<Sheet title={selected.name} onClose={()=>setSelected(null)}>
+      <ExerciseArt name={names[selected.cover]}/>
+      <p>{selected.level} · {selected.equipment}</p>
+      {selected.blocks.length===1&&<p>Короткий комплекс можно выполнить отдельно или добавить к основной тренировке.</p>}
+      {selected.goal==='Снижение веса'&&<p>Силовые помогают сохранять мышцы; снижение веса зависит от энергетического баланса.</p>}
+      <p>Начни с веса, с которым остаётся запас 2–3 повторения. Отдыхай 90–180 секунд, после тяжёлых подходов — дольше.</p>
+      {days(selected).map(day=><details className="gym-card" key={day.id}>
+        <summary>{day.name}</summary>{day.ex.map(exercise=><ExerciseRow key={exercise.id} name={exercise.name} caption={exercise.name+' · '+exercise.sets+' × '+exercise.reps}/>)}
+      </details>)}
+      {error&&<p role="alert">{error}</p>}
+      <Button tone="primary" onClick={()=>add(selected)}>Добавить и выбрать программу</Button>
+    </Sheet>}
+    <details><summary>Источники и методика</summary>
+      <p><a href="https://www.muscleandfitness.com/workout-plan/workouts/workout-routines/complete-mf-beginners-training-guide-plan/" target="_blank" rel="noreferrer">Muscle & Fitness · тренировочные сплиты</a></p>
+      <p><a href="https://cdn.muscleandstrength.com/workouts/10-week-upper-lower-workout-for-women" target="_blank" rel="noreferrer">Muscle & Strength · верх и низ тела</a></p>
+      <p><a href="https://cdn.muscleandstrength.com/workouts/muscle-and-strength-womens-workout" target="_blank" rel="noreferrer">Muscle & Strength · женские программы</a></p>
+      <p><a href="https://acsm.org/wp-content/uploads/2026/03/Resistance-Training-Position-Stand-infographic.pdf" target="_blank" rel="noreferrer">ACSM · рекомендации по силовым тренировкам</a></p>
+    </details>
+  </section>;
+}

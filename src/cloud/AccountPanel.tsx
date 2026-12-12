@@ -7,6 +7,7 @@ import { guestDiaryStore } from '../diary-store.js';
 import { parseDiary } from './model';
 import type { SyncState } from './sync';
 import type { AccountAccess } from './useAccount';
+import { Button } from '../design/components';
 
 const inactive: SyncState = {status:'pending',pending:0};
 const subscribeInactive = () => () => {};
@@ -78,29 +79,29 @@ export default function AccountPanel({account, signInPage = false}: {account: Ac
   }
 
   if (!account.configured) return null;
-  return <section className="card" aria-label="Облачный дневник">
+  return <section className="gym-card gym-account-panel" aria-label="Облачный дневник">
     {!signInPage && <h2>Облачный дневник</h2>}
     {account.error && <p role="alert">{account.error}</p>}
     {!account.signedIn
       ? <><p>Войди через Google, чтобы открыть дневник тренировок.</p>
-        <button className="primary wide" onClick={() => void account.signIn()}>Войти через Google</button></>
+        <Button className="gym-full-button" tone="primary" onClick={() => void account.signIn()}>Войти через Google</Button></>
       : <>
         <p>{account.email ?? 'Google-аккаунт'}</p>
         {diary && <>
           <p role="status">{statusText[state.status]}{state.pending ? ' · изменений: ' + state.pending : ''}</p>
           {state.status === 'offline' && <p className="muted">Доступны недавние тренировки и правки на этом устройстве.</p>}
           {state.status === 'conflict' ? <>
-            <button className="wide" onClick={() => downloadDiary(diary.read()!,'gym-local-conflict.json')}>Скачать локальный вариант</button>
-            <button className="wide" disabled={busy} onClick={() => void useCloudVersion()}>Загрузить облачный вариант</button>
-          </> : <button className="wide" disabled={state.status === 'syncing'} onClick={() => void diary.synchronize()}>Синхронизировать сейчас</button>}
-          {local && localCount !== null && <button className="wide" disabled={busy} onClick={() => void importLocal()}>
+            <Button onClick={() => downloadDiary(diary.read()!,'gym-local-conflict.json')}>Скачать локальный вариант</Button>
+            <Button disabled={busy} onClick={() => void useCloudVersion()}>Загрузить облачный вариант</Button>
+          </> : <Button disabled={state.status === 'syncing'} onClick={() => void diary.synchronize()}>Синхронизировать сейчас</Button>}
+          {local && localCount !== null && <Button disabled={busy} onClick={() => void importLocal()}>
             Перенести локальный дневник{localCount > 0 ? ' · ' + localCount : ''}
-          </button>}
-          {local !== null && <button className="wide" onClick={() => void exportLocalDiary(local)}>Скачать локальный дневник</button>}
-          {state.recovery && <button className="wide" onClick={() => downloadDiary(state.recovery!,'gym-before-cloud-restore.json')}>Скачать сохранённый локальный вариант</button>}
+          </Button>}
+          {local !== null && <Button onClick={() => void exportLocalDiary(local)}>Скачать локальный дневник</Button>}
+          {state.recovery && <Button onClick={() => downloadDiary(state.recovery!,'gym-before-cloud-restore.json')}>Скачать сохранённый локальный вариант</Button>}
         </>}
-        {account.connectionFailed && <button className="primary wide" onClick={account.retry}>Повторить подключение</button>}
-        <button className="wide" onClick={() => void signOut()}>Выйти из аккаунта</button>
+        {account.connectionFailed && <Button tone="primary" onClick={account.retry}>Повторить подключение</Button>}
+        <Button className="gym-destructive" tone="quiet" onClick={() => void signOut()}>Выйти из аккаунта</Button>
       </>}
     {message && <p role="status">{message}</p>}
   </section>;

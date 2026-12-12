@@ -1,12 +1,79 @@
+import {useState} from 'react';
 import {ask} from './diary-dialog.js';
 import {readDiaryRaw,writeDiary} from './diary-store.js';
-import {useState} from 'react';
+import {Button,Card,Sheet} from './design/components';
+import {EmptyState,PageAction,ScreenHeading,formatNumber} from './design/screens';
 
 type Food={meal?:string;id:string;date:string;name:string;k:number;p:number;f:number;c:number};
-type Day={id:string;name:string;focus:string;ex:{id?:string;name:string;sets:number;reps:string}[]};
-type Plan={id:string;name:string;days:Day[]};
-type Data={version:number;plans:Plan[];active:string;food?:Food[];profile?:{name?:string;goal?:string};water?:Record<string,number>;sessions:Record<string,{finished:boolean;date:string;plan?:string;day?:string;name?:string;ex?:{rows:{done:boolean}[]}[]}>;[key:string]:unknown};
+type Data={version:number;food?:Food[];profile?:{name?:string;goal?:string};water?:Record<string,number>;[key:string]:unknown};
 const today=()=>new Date().toLocaleDateString('sv-SE');
-function read():Data{const raw=readDiaryRaw();if(!raw)throw Error('Сначала открой дневник');const s=JSON.parse(raw);if(s.version!==3||!Array.isArray(s.plans)||!s.sessions)throw Error('Некорректные данные');return s}
-function update(fn:(s:Data)=>void){const s=read();fn(s);writeDiary(s);return s}
-export default function LocalScreens({screen}:{screen:string}){const [rev,setRev]=useState(0),[date,setDate]=useState(today),[error,setError]=useState('');void rev;let s:Data;try{s=read()}catch{return <p>Открой рабочий дневник для загрузки данных.</p>}const commit=(fn:(s:Data)=>void)=>{try{update(fn);setRev(n=>n+1);setError('')}catch{setError('Не удалось сохранить изменения')}};const p=s.plans.find(p=>p.id===s.active)||s.plans[0];const unfinished=Object.values(s.sessions).filter(x=>!x.finished&&x.ex?.some(e=>e.rows.some(r=>r.done))&&x.plan===p?.id&&p?.days.some(d=>d.id===x.day)).sort((a,b)=>b.date.localeCompare(a.date))[0];const weekday=new Date().getDay();const next=p?.days.find(d=>d.name.toLowerCase()===['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'][weekday])||p?.days[0];const week=Object.values(s.sessions).filter(x=>x.finished&&Date.parse(today())-Date.parse(x.date)>=0&&Date.parse(today())-Date.parse(x.date)<7*86400000).length;return <section>{error&&<p role="alert">{error}</p>}{screen==='home'&&<><div className="card"><div className="eyebrow">GYM TRACKER · {today()}</div><h1>{unfinished?'Продолжить тренировку':'Готов к тренировке?'}</h1><p>{unfinished?unfinished.name+' · '+unfinished.date:next?next.name+' · '+next.focus:'Создай тренировочный день'}</p><button className="primary wide" onClick={()=>{localStorage.setItem('gym-workout-date',unfinished?.date||today());localStorage.setItem('gym-workout-day',unfinished?.day||next?.id||'');localStorage.setItem('gym-react-screen',next?'workout':'plans');location.reload()}}>{unfinished?'Продолжить':next?'Начать тренировку':'Создать программу'}</button></div><div className="card"><h2>{p?.name}</h2>{p?.days.map(d=><p key={d.id}>{d.name} · {d.ex.length} упражнений</p>)}</div><div className="metric"><small>За последние 7 дней</small><b>{week}</b></div><div className="metric"><small>Завершённые тренировки</small><b>{Object.values(s.sessions).filter(x=>x.finished).length}</b></div></>}{screen==='plans'&&<><h1>Программы</h1><button onClick={()=>{const name=prompt('Название программы');if(name?.trim())commit(x=>{x.plans.push({id:crypto.randomUUID(),name:name.trim(),days:[]})})}}>+ Программа</button>{s.plans.map(p=><article className="card" key={p.id}><h2>{p.name}</h2><button onClick={()=>commit(x=>{const copy=structuredClone(p);copy.id=crypto.randomUUID();copy.name+=' — копия';x.plans.push(copy)})}>Копировать</button>{p.id!=='base'&&<><button onClick={()=>{const name=prompt('Название дня');if(name?.trim())commit(x=>{x.plans.find(y=>y.id===p.id)!.days.push({id:crypto.randomUUID(),name:name.trim(),focus:'',ex:[]})})}}>+ День</button><button onClick={async()=>{if(await ask('Удалить программу? История останется.'))commit(x=>{x.plans=x.plans.filter(y=>y.id!==p.id);if(x.active===p.id)x.active='base'})}}>Удалить</button></>}{p.days.map(d=><details key={d.id}><summary>{d.name}</summary>{p.id!=='base'&&<><button onClick={()=>{const name=prompt("Название дня",d.name);if(name?.trim())commit(x=>{x.plans.find(y=>y.id===p.id)!.days.find(y=>y.id===d.id)!.name=name.trim()})}}>Переименовать день</button><button onClick={async()=>{if(await ask("Удалить день? История сохранится."))commit(x=>{const plan=x.plans.find(y=>y.id===p.id)!;plan.days=plan.days.filter(y=>y.id!==d.id)})}}>Удалить день</button></>}{d.ex.map((e,i)=><p key={i}>{e.name} · {e.sets} × {e.reps} {p.id!=='base'&&<><button onClick={()=>{const name=prompt('Упражнение',e.name),sets=Number(prompt('Подходы',String(e.sets))),reps=prompt('Повторения',e.reps);if(name?.trim()&&Number.isInteger(sets)&&sets>0&&sets<=30&&reps?.trim())commit(x=>{Object.assign(x.plans.find(y=>y.id===p.id)!.days.find(y=>y.id===d.id)!.ex[i],{name:name.trim(),sets,reps})})}}>Изменить</button><button disabled={i===0} onClick={()=>commit(x=>{const a=x.plans.find(y=>y.id===p.id)!.days.find(y=>y.id===d.id)!.ex;[a[i-1],a[i]]=[a[i],a[i-1]]})}>↑</button></>} {p.id!=='base'&&<button onClick={()=>commit(x=>{x.plans.find(y=>y.id===p.id)!.days.find(y=>y.id===d.id)!.ex.splice(i,1)})}>−</button>}</p>)}{p.id!=='base'&&<button onClick={()=>{const name=prompt('Упражнение'),sets=Number(prompt('Подходы','3')),reps=prompt('Повторения','8–12');if(name?.trim()&&Number.isInteger(sets)&&sets>=1&&sets<=30&&reps?.trim())commit(x=>{x.plans.find(y=>y.id===p.id)!.days.find(y=>y.id===d.id)!.ex.push({id:crypto.randomUUID(),name:name.trim(),sets,reps})})}}>+ Упражнение</button>}</details>)}<button onClick={()=>commit(x=>{x.active=p.id})}>{s.active===p.id?'Активная':'Выбрать'}</button></article>)}</>}{screen==='profile'&&<><h1>Профиль</h1><form key={rev} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);commit(x=>{x.profile={...x.profile,name:String(f.get('name')),goal:String(f.get('goal'))}})}}><label>Имя<input name="name" defaultValue={s.profile?.name}/></label><label>Цель<input name="goal" defaultValue={s.profile?.goal}/></label><button className="primary">Сохранить</button></form></>}{screen==='nutrition'&&<><h1>Питание</h1><div className="grid">{(['p','f','c'] as const).map((k,i)=><div className="metric" key={k}><small>{['Белки','Жиры','Углеводы'][i]}</small><b>{Math.round((s.food||[]).filter(x=>x.date===date).reduce((n,x)=>n+Number(x[k]||0),0))} г</b></div>)}</div><input type="date" value={date} onChange={e=>setDate(e.target.value)}/><div className="metric"><small>Калории</small><b>{(s.food||[]).filter(x=>x.date===date).reduce((n,x)=>n+x.k,0)}</b></div><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);commit(x=>{(x.food??=[]).push({id:crypto.randomUUID(),date,meal:String(f.get('meal')),name:String(f.get('name')),k:Number(f.get('k')),p:Number(f.get('p')),f:Number(f.get('f')),c:Number(f.get('c'))})});form.reset()}}><label>Приём пищи<select name="meal">{["Завтрак","Обед","Ужин","Перекус"].map(m=><option key={m}>{m}</option>)}</select></label><label>Продукт<input name="name" list="food-library" required/></label><datalist id="food-library">{Array.from(new Set((s.food||[]).map(x=>x.name))).map(n=><option key={n} value={n}/>)}</datalist>{[['k','Ккал'],['p','Белки'],['f','Жиры'],['c','Углеводы']].map(([k,l])=><label key={k}>{l}<input name={k} type="number" min="0" max="10000" step="any" required/></label>)}<button className="primary">Добавить</button></form>{(s.food||[]).filter(x=>x.date===date).map(x=><div className="card" key={x.id}>{x.meal||"Без категории"} · {x.name} · {x.k} ккал <button onClick={()=>commit(s=>{(s.food??=[]).push({...x,id:crypto.randomUUID(),date})})}>Повторить</button> <button onClick={()=>commit(s=>{s.food=(s.food||[]).filter(y=>y.id!==x.id)})}>Удалить</button></div>)}<button onClick={()=>commit(s=>{s.water??={};s.water[date]=(s.water[date]||0)+250})}>Вода +250 мл · {s.water?.[date]||0} мл</button></>}</section>}
+const fields=[['k','Калории, ккал'],['p','Белки, г'],['f','Жиры, г'],['c','Углеводы, г']] as const;
+
+export default function LocalScreens({screen}: {screen:'profile'|'nutrition'}) {
+  const [date,setDate]=useState(today);
+  const [error,setError]=useState('');
+  const [adding,setAdding]=useState(false);
+  const [saved,setSaved]=useState(false);
+  const [revision,refresh]=useState(0);
+  let state:Data;
+  try {
+    state=JSON.parse(readDiaryRaw()||'null');
+    if(state?.version!==3) throw Error();
+  } catch {return <EmptyState title="Дневник временно недоступен"/>;}
+  function commit(change:(next:Data)=>void) {
+    try {
+      const raw=readDiaryRaw();
+      const next=JSON.parse(raw||'null') as Data|null;
+      if(next?.version!==3) throw Error();
+      change(next);writeDiary(next,raw);refresh(value=>value+1);setError('');return true;
+    } catch {setError('Не удалось сохранить изменения.');return false;}
+  }
+  if(screen==='profile') return <Card>
+    <h2>Личные данные</h2>
+    <form key={revision} onSubmit={event=>{
+      event.preventDefault();
+      const data=new FormData(event.currentTarget);
+      setSaved(commit(next=>{next.profile={...next.profile,name:String(data.get('name')),goal:String(data.get('goal'))};}));
+    }}>
+      <label>Имя<input name="name" defaultValue={state.profile?.name}/></label>
+      <label>Цель<input name="goal" defaultValue={state.profile?.goal}/></label>
+      <Button tone="primary" type="submit">Сохранить профиль</Button>
+    </form>
+    {saved && <p role="status">Профиль сохранён.</p>}{error && <p role="alert">{error}</p>}
+  </Card>;
+  const items=(state.food??[]).filter(item=>item.date===date);
+  return <section className="gym-nutrition">
+    <ScreenHeading title="Питание"/>
+    <Card>
+      <label>День<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
+      <div className="gym-chart-number"><strong>{formatNumber(items.reduce((sum,item)=>sum+item.k,0))} <small>ккал</small></strong></div>
+      <div className="gym-stat-grid gym-stat-grid--three">
+        {fields.slice(1).map(([key,label])=><div className="gym-card" key={key}><small>{label}</small><b>{Math.round(items.reduce((sum,item)=>sum+Number(item[key]||0),0))}</b></div>)}
+      </div>
+    </Card>
+    {error && !adding && <p role="alert">{error}</p>}
+    {items.length ? <section><h2>Приёмы пищи</h2>{items.map(item=><Card key={item.id}>
+      <div className="gym-section-title"><div><small>{item.meal||'Без категории'}</small><h3>{item.name}</h3></div><strong>{formatNumber(item.k)} ккал</strong></div>
+      <div className="row"><Button onClick={()=>commit(next=>{(next.food??=[]).push({...item,id:crypto.randomUUID(),date});})}>Повторить</Button>
+        <Button className="gym-destructive" tone="quiet" onClick={async()=>{if(await ask('Удалить запись о продукте?','Удалить'))commit(next=>{next.food=(next.food??[]).filter(value=>value.id!==item.id);});}}>Удалить</Button></div>
+    </Card>)}</section> : <EmptyState title="На этот день нет записей"/>}
+    <Card className="gym-section-title"><div><h2>Вода</h2><small>{state.water?.[date]||0} мл</small></div>
+      <Button onClick={()=>commit(next=>{next.water??={};next.water[date]=(next.water[date]||0)+250;})}>+250 мл</Button>
+    </Card>
+    <PageAction><Button tone="primary" icon="plus" className="gym-full-button" onClick={()=>setAdding(true)}>Добавить продукт</Button></PageAction>
+    {adding && <Sheet title="Добавить продукт" onClose={()=>setAdding(false)}>
+      <form onSubmit={event=>{
+        event.preventDefault();const data=new FormData(event.currentTarget);
+        if(commit(next=>{(next.food??=[]).push({id:crypto.randomUUID(),date,meal:String(data.get('meal')),name:String(data.get('name')),
+          k:Number(data.get('k')),p:Number(data.get('p')),f:Number(data.get('f')),c:Number(data.get('c'))});}))setAdding(false);
+      }}>
+        <label>Продукт<input name="name" list="food-library" required/></label>
+        <datalist id="food-library">{[...new Set((state.food??[]).map(item=>item.name))].map(name=><option key={name} value={name}/>)}</datalist>
+        <label>Приём пищи<select name="meal">{['Завтрак','Обед','Ужин','Перекус'].map(meal=><option key={meal}>{meal}</option>)}</select></label>
+        <div className="gym-form-grid">{fields.map(([key,label])=><label key={key}>{label}<input name={key} type="number" min="0" max="10000" step="any" required/></label>)}</div>
+        {error && <p role="alert">{error}</p>}
+        <Button tone="primary" type="submit">Добавить</Button>
+      </form>
+    </Sheet>}
+  </section>;
+}

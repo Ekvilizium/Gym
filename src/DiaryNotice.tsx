@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { downloadDiary } from './Backup';
 import { CHANGE_EVENT, ERROR_EVENT, KEY, LEGACY_KEY, diaryStore, readDiaryRaw } from './diary-store.js';
+import { Button } from './design/components';
 
 export function subscribeDiary(refresh: () => void) {
   const changed = (event: StorageEvent) => {
@@ -40,12 +41,12 @@ export default function DiaryNotice() {
   const message = error?.raw
     ? 'Дневник не сохранён. Скачай копию изменений.'
     : error?.message ?? 'Найдены отдельные записи из ранее открытой версии дневника.';
-  return <aside className="diary-notice card" role="status">
+  return <aside className="gym-diary-notice gym-card" role="status">
     <p>{message}</p>
-    <button onClick={() => {
+    <Button icon="archive" onClick={() => {
       const raw = error?.raw ?? older ?? readDiaryRaw();
       if (raw !== null) downloadDiary(raw, error ? 'gym-unsaved.json' : 'gym-older-version.json');
-    }}>{error ? 'Скачать копию' : 'Скачать записи старой версии'}</button>
-    {error && <button aria-label="Закрыть сообщение" onClick={() => setError(null)}>×</button>}
+    }}>{error ? 'Скачать копию' : 'Скачать записи старой версии'}</Button>
+    {error && <Button tone="quiet" icon="close" aria-label="Закрыть сообщение" onClick={() => setError(null)}/>}
   </aside>;
 }
