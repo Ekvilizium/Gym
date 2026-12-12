@@ -17,6 +17,7 @@ import { readDiaryRaw } from './diary-store.js';
 import { openCurrentWorkout, selectWorkout } from './workout-context';
 import AccountPanel, { SyncIndicator } from './cloud/AccountPanel';
 import { useAccount, type AccountAccess } from './cloud/useAccount';
+import { IconSprite } from './design/icons';
 import './legacy.css';
 import './react-motion.css';
 
@@ -129,5 +130,5 @@ function Product() {
   return <App key={account.id} account={account}/>;
 }
 
-createRoot(document.getElementById('root')!).render(<Product/>);
+createRoot(document.getElementById('root')!).render(<><IconSprite/><Product/></>);
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});

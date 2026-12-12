@@ -1,0 +1,58 @@
+@font-face {
+  font-family: Manrope;
+  src: url('../assets/fonts/Manrope.ttf') format('truetype');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --gym-bg: #0b0b0c;
+  --gym-surface: #151517;
+  --gym-raised: #1e1e21;
+  --gym-line: #2a2a2e;
+  --gym-text: #f4f4f5;
+  --gym-muted: #a1a1aa;
+  --gym-quiet: #92929b;
+  --gym-accent: #ff5b2e;
+  --gym-on-accent: #1a0b05;
+  --gym-done: #3ddc84;
+  --gym-warning: #ffc53d;
+  --gym-error: #ff7375;
+  --gym-scrim: rgb(0 0 0 / .68);
+
+  --gym-font: Manrope, -apple-system, BlinkMacSystemFont, sans-serif;
+  --gym-xs: .75rem;
+  --gym-sm: .875rem;
+  --gym-base: 1rem;
+  --gym-lg: 1.25rem;
+  --gym-title: 1.75rem;
+  --gym-value: 2.5rem;
+  --gym-clock: 3.5rem;
+  --gym-unit: 4px;
+  --gym-control: 12px;
+  --gym-card: 20px;
+  --gym-sheet: 28px;
+  --gym-tap: 48px;
+  --gym-fast: 120ms;
+  --gym-mid: 220ms;
+  --gym-slow: 360ms;
+  --gym-enter: cubic-bezier(.2, .8, .2, 1);
+  --gym-exit: cubic-bezier(.4, 0, 1, 1);
+  --gym-spring: cubic-bezier(.2, .85, .25, 1.1);
+}
+
+:root[data-theme='light'] {
+  --gym-bg: #f6f5f2;
+  --gym-surface: #ffffff;
+  --gym-raised: #efeeea;
+  --gym-line: #dedcd6;
+  --gym-text: #151517;
+  --gym-muted: #5c5c63;
+  --gym-quiet: #64646c;
+  --gym-accent: #c03715;
+  --gym-on-accent: #ffffff;
+  --gym-done: #167340;
+  --gym-warning: #855700;
+  --gym-error: #b62129;
+  --gym-scrim: rgb(24 20 18 / .54);
+}

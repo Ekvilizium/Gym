@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+body { background: var(--gym-bg); margin: 0; }
+.gym-design-demo { max-width: 640px; margin: 0 auto; padding: max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); }
+.gym-design-demo > header, .gym-demo-stack, .gym-demo-stack section { display: grid; gap: 12px; }
+.gym-design-demo > header { margin-bottom: 20px; }
+.gym-demo-view { margin-top: 16px; }
+.gym-demo-stack .gym-card > h2 { margin-bottom: 12px; }
+.gym-demo-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.gym-demo-progress { display: grid; gap: 12px; justify-items: start; }
+.gym-demo-progress .gym-progress { justify-self: stretch; }

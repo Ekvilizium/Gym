@@ -1,0 +1,105 @@
+.gym-icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.gym-icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.gym-muted { color: var(--gym-muted); }
+.gym-button, .gym-workout .gym-button {
+  min-width: var(--gym-tap); min-height: var(--gym-tap); display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 8px 12px; border: 0; border-radius: var(--gym-control); box-shadow: none;
+  font: 700 var(--gym-base)/1.25 var(--gym-font); text-align: center;
+  color: var(--gym-button-fg,var(--gym-text)); background: var(--gym-button-bg,var(--gym-raised));
+  cursor: pointer; touch-action: manipulation; transition: transform var(--gym-fast) var(--gym-enter), opacity var(--gym-fast) var(--gym-enter);
+  -webkit-tap-highlight-color: transparent;
+}
+.gym-button--primary { --gym-button-bg: var(--gym-accent); --gym-button-fg: var(--gym-on-accent); }
+.gym-button--quiet { --gym-button-bg: transparent; }
+.gym-button:active:not(:disabled) { transform: scale(.97); }
+.gym-button:disabled { --gym-button-fg: var(--gym-muted); --gym-button-bg: var(--gym-surface); cursor: default; }
+.gym-icon-button { padding: 8px; }
+.gym-card { padding: 16px; border-radius: var(--gym-card); background: var(--gym-surface); }
+.gym-button:focus-visible, .gym-stepper input:focus-visible, .gym-sheet :is(input, textarea, select, a):focus-visible {
+  outline: 2px solid var(--gym-accent); outline-offset: 3px;
+}
+.gym-stepper { padding: 16px 12px 12px; border-radius: var(--gym-card); background: var(--gym-surface); min-width: 0; }
+.gym-stepper label { display: block; color: var(--gym-muted); font-size: var(--gym-sm); margin: 0 4px; font-weight: 700; }
+.gym-stepper-value { position: relative; display: flex; align-items: baseline; min-height: 72px; gap: 4px; margin: 0 4px; }
+.gym-stepper-value .gym-rolling { font-size: clamp(2rem, 11vw, var(--gym-value)); font-weight: 700; line-height: 1.65; letter-spacing: -.055em; }
+.gym-stepper-unit { color: var(--gym-muted); font-size: var(--gym-sm); font-weight: 700; }
+.gym-stepper-value input, .gym-workout .gym-stepper-value input { position: absolute; inset: 8px 0; width: 100%; margin: 0; border: 0; border-radius: var(--gym-control); padding: 0 4px; color: transparent; background: transparent; font: 650 var(--gym-value)/1 var(--gym-font); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.gym-stepper-value input:focus, .gym-workout .gym-stepper-value input:focus { color: var(--gym-text); background: var(--gym-surface); }
+.gym-stepper-value input::-webkit-inner-spin-button { appearance: none; }
+.gym-stepper-controls { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.gym-stepper-controls .gym-button { gap: 2px; padding-inline: 4px; min-width: min(var(--gym-tap),100%); }
+.gym-stepper-controls .gym-icon { width: 16px; height: 16px; }
+.gym-stepper-controls .gym-button span { font-variant-numeric: tabular-nums; font-size: var(--gym-sm); }
+.gym-rolling { display: inline-grid; align-items: center; overflow: hidden; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+.gym-rolling > span { display: block; }
+.gym-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; padding: 4px 10px; gap: 4px; background: var(--gym-raised); border-radius: 10px; color: var(--gym-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gym-chip .gym-icon { width: 18px; height: 18px; }
+.gym-chip--current { outline: 1.5px solid var(--gym-accent); color: var(--gym-accent); }
+.gym-chip--done { color: var(--gym-done); }
+.gym-chip--new { animation: gym-pop var(--gym-slow) var(--gym-spring) both; }
+.gym-chip--record { position: relative; color: var(--gym-accent); overflow: hidden; }
+.gym-chip--record.gym-chip--new::after { content: ''; position: absolute; top: 0; bottom: 0; width: 22%; background: currentColor; opacity: .18; animation: gym-shine .8s var(--gym-enter) both; }
+.gym-draw { transform-origin: left; animation: gym-fill var(--gym-mid) var(--gym-enter) both; }
+
+.gym-progress { height: 4px; overflow: hidden; border-radius: 99px; background: var(--gym-line); }
+.gym-progress-enter, .gym-progress-fill { height: 100%; transform-origin: left; }
+.gym-progress-enter { animation: gym-fill var(--gym-slow) var(--gym-enter) both; }
+.gym-progress-fill { background: var(--gym-accent); border-radius: inherit; transition: transform var(--gym-mid) var(--gym-enter); }
+.gym-progress--warning .gym-progress-fill { background: var(--gym-warning); }
+.gym-ring { width: 100px; position: relative; display: grid; place-items: center; color: var(--gym-text); }
+.gym-ring svg { width: 100%; fill: none; stroke: var(--gym-line); stroke-width: 8px; }
+.gym-ring .gym-ring-value { stroke: var(--gym-accent); animation: gym-fade var(--gym-fast) var(--gym-enter) both; }
+.gym-ring > span { position: absolute; font-size: var(--gym-lg); font-variant-numeric: tabular-nums; font-weight: 750; }
+.gym-chart { display: block; width: 100%; color: var(--gym-accent); overflow: visible; }
+.gym-chart polyline { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; fill: none; }
+.gym-chart circle { fill: currentColor; }
+.gym-chart-guides { stroke: var(--gym-line); fill: none; }
+.gym-chart-trace { transform-origin: left; animation: gym-fill var(--gym-slow) var(--gym-enter) both; }
+.gym-tabs { position: relative; isolation: isolate; display: grid; padding: 4px; gap: 0; border-radius: var(--gym-control); background: var(--gym-surface); }
+.gym-tabs > button { min-width: 0; font-size: var(--gym-sm); }
+.gym-tabs > button[aria-pressed='true'] { color: var(--gym-accent); }
+.gym-tab-indicator { position: absolute; inset: 4px auto 4px 0; z-index: -1; padding-inline: 4px; transition: transform var(--gym-mid) var(--gym-enter); }
+.gym-tab-indicator::before { content: ''; display: block; height: 100%; border-radius: var(--gym-control); background: var(--gym-raised); }
+
+.gym-skeleton { position: relative; min-height: 96px; overflow: hidden; border-radius: var(--gym-control); background: var(--gym-raised); }
+.gym-skeleton::after { content: ''; position: absolute; inset: 0; background: var(--gym-text); animation: gym-glimmer 1.2s ease-in-out infinite alternate; }
+.gym-technique-photo { position: relative; min-height: 96px; }
+.gym-technique-photo .gym-skeleton { position: absolute; inset: 0; }
+.gym-technique-photo img { transition: opacity var(--gym-mid) var(--gym-enter); }
+.gym-technique-photo > span { display: grid; min-height: 96px; place-items: center; text-align: center; color: var(--gym-muted); }
+.gym-undo { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 4px 16px; border-radius: var(--gym-control); background: var(--gym-raised); color: var(--gym-text); animation: gym-slide-up var(--gym-mid) var(--gym-enter) both; }
+.gym-undo .gym-button { color: var(--gym-accent); }
+.gym-undo-time { position: absolute; inset: auto 0 0; height: 2px; transform-origin: left; background: var(--gym-accent); animation: gym-empty linear both; }
+.gym-sheet-layer { position: fixed; inset: 0 0 var(--gym-keyboard-offset,0px); z-index: 105; display: flex; align-items: end; justify-content: center; }
+.gym-scrim { position: absolute; inset: 0; background: var(--gym-scrim); animation: gym-fade var(--gym-slow) var(--gym-enter) both; }
+.gym-sheet { width: min(100%, 560px); max-height: min(90dvh, var(--gym-visible-height, 90dvh), 740px); display: flex; flex-direction: column; position: relative; padding: 0 20px max(16px, env(safe-area-inset-bottom)); border-radius: var(--gym-sheet) var(--gym-sheet) 0 0; background: var(--gym-surface); color: var(--gym-text); outline: 0; font-family: var(--gym-font); animation: gym-sheet-in var(--gym-slow) var(--gym-spring) backwards; }
+.gym-sheet-grip { display: grid; place-items: center; min-height: 32px; touch-action: none; }
+.gym-sheet-grip span { width: 32px; height: 4px; border-radius: 10px; background: var(--gym-quiet); }
+.gym-sheet > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gym-sheet h2 { font-size: var(--gym-lg); margin: 0; color: var(--gym-text); }
+.gym-sheet-content { overflow: auto; overscroll-behavior: contain; display: grid; gap: 8px; }
+.gym-sheet-content :is(button,select,textarea) { font-size: var(--gym-base); }
+.gym-sheet-content :is(textarea,select) { display: block; width: 100%; margin: 4px 0 0; border: 0; border-radius: var(--gym-control); color: var(--gym-text); background: var(--gym-raised); padding: 12px; min-height: 48px; }
+.gym-sheet-content > .gym-button { justify-content: flex-start; text-align: left; }
+.gym-view-in { animation: gym-view-in var(--gym-mid) var(--gym-enter) both; }
+::view-transition-old(gym-view) { animation: gym-view-out var(--gym-mid) var(--gym-exit) both; }
+::view-transition-new(gym-view) { animation: gym-view-in var(--gym-mid) var(--gym-enter) both; }
+
+@keyframes gym-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gym-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes gym-pop { from { transform: scale(.78); opacity: .2; } to { transform: scale(1); } }
+@keyframes gym-shine { from { transform: translateX(-280%) skewX(-20deg); } to { transform: translateX(280%) skewX(-20deg); } }
+@keyframes gym-fill { from { transform: scaleX(0); } }
+@keyframes gym-empty { to { transform: scaleX(0); } }
+@keyframes gym-glimmer { from { opacity: 0; } to { opacity: .09; } }
+@keyframes gym-slide-up { from { transform: translateY(16px); opacity: 0; } }
+@keyframes gym-view-in { from { transform: translateX(8px); opacity: 0; } }
+@keyframes gym-view-out { to { transform: translateX(-8px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gym-button, .gym-progress-fill, .gym-tab-indicator { transition-property: opacity; }
+  .gym-button:active:not(:disabled) { transform: none; opacity: .8; }
+  :is(.gym-chip--new,.gym-draw,.gym-progress-enter,.gym-ring-value,.gym-chart-trace,.gym-undo,.gym-sheet,.gym-view-in) { animation: gym-fade var(--gym-fast) ease-out both; }
+  .gym-undo-time, .gym-chip--record::after, .gym-skeleton::after { animation: none; }
+  ::view-transition-old(gym-view), ::view-transition-new(gym-view) { animation: none; }
+}
