@@ -1,6 +1,38 @@
-import {KEY} from './engine';
-export function removeDraft(key:string,storage:Pick<Storage,'getItem'|'setItem'>=localStorage){const state=JSON.parse(storage.getItem(KEY)||'null');if(!state||state.version!==3||!state.sessions)throw Error('Invalid storage');const session=state.sessions[key];if(!session||session.finished!==false)throw Error('Only unfinished workouts can be removed');delete state.sessions[key];storage.setItem(KEY,JSON.stringify(state));}
-export function confirmDraftRemoval(){return confirm('Отменить тренировку? Введённые веса, повторения и подходы будут удалены. Программа останется без изменений.')}
-export function clearDraftTimer(key:string){const [, ,day]=key.split('|');if(localStorage.getItem('gym-workout-date')===key.split('|')[0]&&localStorage.getItem('gym-workout-day')===day)localStorage.removeItem('gym-rest-end')}
+import { ask } from './diary-dialog.js';
+import { isDiaryDate } from './diary-format.js';
+import { readDiaryRaw, writeDiary } from './diary-store.js';
+import { readWorkoutContext } from './workout-context';
 
-export function moveDraft(key:string,date:string,storage:Pick<Storage,'getItem'|'setItem'>=localStorage){const state=JSON.parse(storage.getItem(KEY)||'null');if(state?.version!==3||!state.sessions)throw Error('Invalid storage');const [old,plan,day]=key.split('|');const session=state.sessions[key];if(!session||session.finished!==false||!plan||!day||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Invalid draft');const target=date+'|'+plan+'|'+day;if(target===key)return target;if(state.sessions[target])throw Error('Destination occupied');state.sessions[target]={...session,date,originalDate:session.originalDate||old};delete state.sessions[key];storage.setItem(KEY,JSON.stringify(state));return target}
+export async function removeDraft(key: string, expected = readDiaryRaw()) {
+  const state = JSON.parse(expected ?? 'null');
+  if (state?.version !== 3 || state.sessions?.[key]?.finished !== false) throw new Error('Invalid draft');
+  delete state.sessions[key];
+  if (!await writeDiary(state, expected).result) throw new Error('Draft was not removed');
+}
+
+export const confirmDraftRemoval = () => ask(
+  'Отменить тренировку? Введённые веса, повторения и подходы будут удалены.',
+  'Отменить тренировку',
+);
+
+export function clearDraftTimer(key: string) {
+  const [date, , day] = key.split('|');
+  const context = readWorkoutContext();
+  if (context.date === date && context.day === day) sessionStorage.removeItem('gym-rest-end');
+}
+
+export async function moveDraft(key: string, date: string, expected = readDiaryRaw()) {
+  const state = JSON.parse(expected ?? 'null');
+  const [old, plan, day] = key.split('|');
+  const session = state?.sessions?.[key];
+  if (state?.version !== 3 || session?.finished !== false || !plan || !day || !isDiaryDate(date)) {
+    throw new Error('Invalid draft');
+  }
+  const target = date + '|' + plan + '|' + day;
+  if (target === key) return target;
+  if (state.sessions[target]) throw new Error('Destination occupied');
+  state.sessions[target] = {...session, date, originalDate: session.originalDate || old};
+  delete state.sessions[key];
+  if (!await writeDiary(state, expected).result) throw new Error('Draft was not moved');
+  return target;
+}
