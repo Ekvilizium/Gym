@@ -7,6 +7,11 @@ import { openAccountDiary, type AccountDiary } from './sync';
 
 type Connected = {id: string; diary: AccountDiary};
 
+function hasGoogleIdentity(session: Session) {
+  const {provider,providers} = session.user.app_metadata;
+  return provider === 'google' || (Array.isArray(providers) && providers.includes('google'));
+}
+
 function scopeWorkout(owner: string) {
   if (sessionStorage.getItem('gym-workout-owner') === owner) return;
   sessionStorage.removeItem('gym-workout-context');
@@ -28,11 +33,19 @@ export function useAccount() {
     if (!client) return;
     let active = true;
     let starting = true;
+    function updateSession(updated: Session | null) {
+      if (updated && !hasGoogleIdentity(updated)) {
+        setSession(null);
+        setError('Для Gym нужен вход через Google.');
+        return;
+      }
+      setSession(updated);
+    }
     const {data} = client.auth.onAuthStateChange((_event, updated) => {
-      if (active && !starting) setSession(updated);
+      if (active && !starting) updateSession(updated);
     });
     void finishSignIn(client).then(updated => {
-      if (active) setSession(updated);
+      if (active) updateSession(updated);
     }).catch(cause => {
       if (active) setError(cause instanceof Error ? cause.message : 'Вход не завершён.');
     }).finally(() => {

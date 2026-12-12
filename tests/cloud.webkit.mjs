@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { devices, webkit } from 'playwright';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const pages = process.env.GYM_PAGES_DIR;
 const parent = resolve(tmpdir());
 const prefix = 'gym-cloud-browser-';
 const dist = await mkdtemp(join(parent,prefix));
@@ -60,11 +61,12 @@ const server = createServer(async (request,response) => {
       assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),login.challenge);
       codes.delete(body.auth_code);
       const now = Math.floor(Date.now()/1000);
+      const expiry = Math.max(now, Math.floor(time.getTime()/1000)) + 86400;
       const user = {id:login.id,email:login.id===first?'one@example.test':'two@example.test',aud:'authenticated',role:'authenticated',created_at:new Date().toISOString(),app_metadata:{provider:'google'},user_metadata:{}};
       const encode = part => Buffer.from(JSON.stringify(part)).toString('base64url');
-      const access = encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:login.id,iat:now,exp:now+3600,role:'authenticated'})+'.fixture';
+      const access = encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:login.id,iat:now,exp:expiry,role:'authenticated'})+'.fixture';
       tokens.set(access,user);
-      return json(response,{access_token:access,refresh_token:'fixture-refresh-'+login.id,expires_in:3600,expires_at:now+3600,token_type:'bearer',user});
+      return json(response,{access_token:access,refresh_token:'fixture-refresh-'+login.id,expires_in:expiry-now,expires_at:expiry,token_type:'bearer',user});
     }
     if (path.startsWith('/auth/v1/') || path.startsWith('/rest/v1/')) {
       const owner = tokens.get(request.headers.authorization?.replace(/^Bearer /i,''));
@@ -85,8 +87,15 @@ const server = createServer(async (request,response) => {
         return json(response,{status:'applied'});
       }
     }
-    const file = path === '/Gym/next/' ? join(dist,'next.html')
-      : path === '/Gym/next/sw.js' ? join(root,'preview-sw.js')
+    if (pages && ['/Gym/','/Gym/index.html'].includes(path)) {
+      const html = await readFile(join(dist,'next.html'),'utf8');
+      response.setHeader('Content-Type',mime.html);
+      response.end(html.replaceAll('./assets/gym.webmanifest','./manifest.webmanifest').replaceAll('./assets/','./next/assets/'));
+      return;
+    }
+    const file = pages && ['/Gym/manifest.webmanifest','/Gym/icon.svg'].includes(path) ? join(pages,basename(path))
+      : ['/Gym/next/','/Gym/next/index.html'].includes(path) ? join(dist,'next.html')
+      : path === '/Gym/next/sw.js' || (pages && path === '/Gym/sw.js') ? join(root,'preview-sw.js')
       : /^\/Gym\/next\/assets\/[\w.-]+$/.test(path) ? join(dist,path.slice('/Gym/next/'.length)) : null;
     if (!file) return fail(response,404);
     response.setHeader('Content-Type',mime[extname(file).slice(1)]??'application/octet-stream');
@@ -106,17 +115,19 @@ const nav = (page,name) => page.locator('.react-switch').getByRole('button',{nam
 const time = new Date('2026-12-12T12:00:00Z');
 let browser;
 
-async function pageFor(context,account) {
+async function pageFor(context,account,address=start) {
   await context.addCookies([{name:'fixture-account',value:account,url:origin}]);
   const page = await context.newPage();
   await page.clock.setFixedTime(time);
-  await page.goto(start);
+  await page.goto(address);
   return page;
 }
 
 async function signIn(page,email) {
-  await profile(page);
+  await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
   await accountPanel(page).getByRole('button',{name:'Войти через Google'}).click();
+  await profile(page);
   await accountPanel(page).getByText(email,{exact:true}).waitFor({timeout:14000});
   await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor({timeout:14000});
   assert.ok(!new URL(page.url()).searchParams.has('code'));
@@ -138,16 +149,37 @@ try {
     }
   },{key:original,snapshot:legacy});
 
-  const page = await pageFor(context,'a');
+  const page = await pageFor(context,'a',pages ? origin+'/Gym/' : start);
+  if (pages) {
+    await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname,'/Gym/');
+    assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
+    console.log('PASS public root opens the required login screen');
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/sw.js'),null,{timeout:20000});
+    await context.setOffline(true);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
+    await context.setOffline(false);
+    console.log('PASS an offline revisit to the public root also requires sign-in');
+  }
+  const localBeforeLogin = await page.evaluate(key => localStorage.getItem(key),original);
+  assert.equal(localBeforeLogin,legacy);
   await signIn(page,'one@example.test');
   console.log('PASS Google PKCE callback with a local OAuth fixture');
   assert.deepEqual(records.get(first),{});
+  const [localDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    accountPanel(page).getByRole('button',{name:'Скачать локальный дневник'}).click(),
+  ]);
+  const localCopy = JSON.parse(await readFile(await localDownload.path(),'utf8'));
+  assert.equal(localCopy.state.progressPhotos[0].id,'fixture-photo');
   await accountPanel(page).getByRole('button',{name:/Перенести локальный дневник/}).click();
   await page.getByRole('dialog',{name:'Подтверждение'}).getByRole('button',{name:'Перенести',exact:true}).click();
   await accountPanel(page).getByText(/Перенос готов/).waitFor();
   await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor();
   assert.ok(records.get(first)['2026-12-11|base|d0']);
-  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),null,{timeout:20000});
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/next/sw.js'),null,{timeout:20000});
   await context.setOffline(true);
   await nav(page,'Зал');
   await page.getByLabel('Вес',{exact:true}).first().fill('65');
@@ -164,12 +196,38 @@ try {
 
   await accountPanel(page).getByRole('button',{name:'Выйти из аккаунта'}).click();
   await accountPanel(page).getByRole('button',{name:'Войти через Google'}).waitFor();
+  assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
   await context.addCookies([{name:'fixture-account',value:'b',url:origin}]);
   await signIn(page,'two@example.test');
+  await page.clock.setFixedTime(new Date('2026-12-12T23:55:00Z'));
   await nav(page,'Зал');
   assert.equal(await page.getByRole('button',{name:'Отменить выполнение'}).count(),0);
   assert.deepEqual(records.get(second),{});
   console.log('PASS distinct accounts on the same device do not share workouts');
+  await page.clock.setFixedTime(new Date('2026-12-13T00:05:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('.workout-date').getByText(/13 декабря/).waitFor();
+  await page.getByLabel('Вес',{exact:true}).first().fill('60');
+  await page.getByLabel('Повторения',{exact:true}).first().fill('8');
+  await page.getByRole('button',{name:'Отметить подход выполненным'}).first().click();
+  await profile(page);
+  await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor();
+  assert.equal(records.get(second)['2026-12-13|base|d0'].value.ex[0].rows[0].done,true);
+  assert.equal(records.get(second)[newWorkout],undefined);
+  console.log('PASS a new workout is saved under the new date after midnight');
+  const [token,user] = [...tokens.entries()].find(([,value]) => value.id === second);
+  const nonGoogle = await browser.newContext({...devices['iPhone 13'],timezoneId:'UTC'});
+  await nonGoogle.addInitScript(({token,user}) => {
+    localStorage.setItem('gym-google-session-v1', JSON.stringify({
+      access_token:token, refresh_token:'different-sign-in-provider', expires_at:Math.floor(Date.now()/1000)+3600,
+      token_type:'bearer', user:{...user,app_metadata:{provider:'email',providers:['email']}},
+    }));
+  },{token,user});
+  const emailPage = await pageFor(nonGoogle,'b');
+  await emailPage.getByText('Для Gym нужен вход через Google.').waitFor();
+  assert.equal(await emailPage.getByLabel('Навигация',{exact:true}).count(),0);
+  await nonGoogle.close();
+  console.log('PASS an existing email-only session cannot open the diary');
   await context.close();
 
   const fresh = await browser.newContext({...devices['iPhone 13'],timezoneId:'UTC'});

@@ -47,3 +47,8 @@
 .diary-notice p{flex:1 1 100%;margin:0}
 .react-brand .cloud-indicator{max-width:55%;margin-inline-start:auto;padding-inline:8px;font-size:12px}
 .react-brand .cloud-indicator span{color:inherit}
+
+.auth-screen{min-height:calc(100dvh - 120px);display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:420px;margin:auto}
+.auth-screen h1,.auth-screen p{margin:0}
+.auth-screen .card{margin:0}
+.auth-screen .wide{min-height:48px;margin-top:14px}

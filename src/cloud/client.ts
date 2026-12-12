@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { diaryDirectory } from '../web-paths';
 import { parseRecords, type ApplyResult, type Patch } from './model';
 import type { CloudApi } from './sync';
 
@@ -46,8 +47,8 @@ export async function finishSignIn(client: SupabaseClient) {
 }
 
 export async function enterWithGoogle(client: SupabaseClient) {
-  const callback = new URL(location.pathname,location.origin);
-  if (callback.pathname.endsWith('/index.html')) callback.pathname = callback.pathname.replace(/index\.html$/,'');
+  const page = new URL(location.pathname,location.origin);
+  const callback = page.pathname.endsWith('/next.html') ? page : diaryDirectory(page.href);
   const {error} = await client.auth.signInWithOAuth({
     provider: 'google',
     options: {redirectTo: callback.href,queryParams:{prompt:'select_account'}},

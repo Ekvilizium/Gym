@@ -1,3 +1,5 @@
+import { diaryDirectory } from './web-paths';
+
 const local = new Set<string>([
   "Barbell_Bench_Press_-_Medium_Grip/0.jpg",
   "Barbell_Bench_Press_-_Medium_Grip/1.jpg",
@@ -49,4 +51,4 @@ const local = new Set<string>([
   "Triceps_Pushdown_-_Rope_Attachment/1.jpg"
 ]);
 const upstream = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-export const exerciseMedia = (path: string) => local.has(path) ? '../exercise-media/' + path : upstream + path;
+export const exerciseMedia = (path: string) => local.has(path) ? new URL('../exercise-media/' + path, diaryDirectory()).href : upstream + path;

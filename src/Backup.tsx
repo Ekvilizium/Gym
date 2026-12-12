@@ -29,6 +29,12 @@ async function fullCopy(raw: string, photos: Photo[]) {
   }, null, 2);
 }
 
+export async function exportLocalDiary(raw: string) {
+  let copy = raw;
+  try { copy = await fullCopy(raw, await GymMedia.photos()); } catch { /* Retain the original data if it cannot be packaged. */ }
+  downloadDiary(copy, 'gym-local-' + today() + '.json');
+}
+
 export default function Backup({ damaged = false, account }: {damaged?: boolean; account?: AccountDiary}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
