@@ -19,7 +19,8 @@ jobs:
           ref: main
       - run: |
           mkdir -p site
-          cp index.html sw.js icon.svg manifest.webmanifest diary-media.js site/
+          cp index.html sw.js icon.svg manifest.webmanifest diary-*.js site/
+          cp -r exercise-media site/
       - uses: actions/checkout@v4
         with:
           ref: engine-next
@@ -28,6 +29,9 @@ jobs:
         with:
           node-version: 22
       - working-directory: react-source
+        env:
+          VITE_GYM_SUPABASE_URL: ${{ vars.GYM_SUPABASE_URL }}
+          VITE_GYM_SUPABASE_PUBLISHABLE_KEY: ${{ vars.GYM_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           npm install
           npm test
