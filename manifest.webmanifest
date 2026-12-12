@@ -1,1 +1,1 @@
-{"name":"GYM TRACKER","short_name":"GYM","start_url":"./","scope":"./","display":"standalone","background_color":"#0c1119","theme_color":"#0c1119","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"name":"Gym Tracker","short_name":"Gym","start_url":"./","scope":"./","display":"standalone","background_color":"#0b0b0c","theme_color":"#0b0b0c","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"next/assets/gym-apple-touch.png","sizes":"180x180","type":"image/png"}]}

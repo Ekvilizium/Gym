@@ -19,7 +19,7 @@ jobs:
           ref: main
       - run: |
           mkdir -p site
-          cp icon.svg manifest.webmanifest site/
+          cp manifest.webmanifest site/
           cp -r exercise-media site/
       - uses: actions/checkout@v4
         with:
@@ -41,6 +41,8 @@ jobs:
       - run: |
           mkdir -p site/next
           cp -r react-source/dist/assets site/next/
+          cp -r react-source/dist/ui site/next/
+          cp react-source/icon.svg site/icon.svg
           cp react-source/dist/next.html site/next/index.html
           sed -e 's|\./assets/gym\.webmanifest|./manifest.webmanifest|g' -e 's|\./assets/|./next/assets/|g' react-source/dist/next.html > site/index.html
           cp react-source/preview-sw.js site/sw.js
