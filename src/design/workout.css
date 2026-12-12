@@ -76,8 +76,11 @@
 .gym-sheet .exercisePhotos { margin: 0; }
 .gym-sheet .exercisePhotos figure { background: var(--gym-raised); color: var(--gym-text); border: 0; }
 .gym-sheet .exercisePhotos figcaption { text-transform: none; letter-spacing: 0; color: var(--gym-muted); }
-.gym-workout .timed-set :is(button,input) { min-height: 48px; font-size: var(--gym-base); }
-.gym-workout .timed-set .focus-clock { font-size: var(--gym-clock); color: var(--gym-text); }
+.gym-timed-set { display: grid; gap: 12px; }
+.gym-timed-clock { display: grid; text-align: center; }
+.gym-timed-clock small, .gym-timed-set label { color: var(--gym-muted); }
+.gym-timed-set .row { justify-content: center; gap: 8px; }
+.gym-workout .gym-timed-set input { min-height: 48px; width: 100%; color: var(--gym-text); background: var(--gym-raised); border: 0; border-radius: var(--gym-control); font: 650 var(--gym-base)/1.4 var(--gym-font); }
 
 @keyframes gym-swipe-next { from { transform: translateX(36px); opacity: 0; } }
 @keyframes gym-swipe-back { from { transform: translateX(-36px); opacity: 0; } }

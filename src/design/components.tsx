@@ -97,9 +97,13 @@ export function Tabs({items, value, onChange, label}: {items: Tab[]; value: stri
   </nav>;
 }
 
+let activeTransition: ViewTransition|undefined;
 export function changeView(update: () => void) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) { update(); return; }
-  document.startViewTransition(() => flushSync(update));
+  activeTransition?.skipTransition();
+  const transition = document.startViewTransition(() => flushSync(update));
+  activeTransition = transition;
+  void transition.finished.finally(() => { if (activeTransition === transition) activeTransition=undefined; }).catch(() => {});
 }
 
 export function Skeleton({label = 'Загрузка'}: {label?: string}) {
@@ -110,8 +114,8 @@ export function Chart({values, label}: {values: number[]; label: string}) {
   const id = useId();
   if (!values.length) return <p className="gym-muted">Нет данных для графика</p>;
   const min = Math.min(...values);
-  const range = Math.max(...values) - min || 1;
-  const points = values.map((value,index) => [10 + 252 * index / Math.max(1,values.length - 1), 90 - 67 * (value-min)/range]);
+  const range = Math.max(...values) - min;
+  const points = values.map((value,index) => [values.length === 1 ? 136 : 10 + 252 * index / (values.length - 1), range ? 90 - 67 * (value-min)/range : 57]);
   const path = points.map(point => point.join(',')).join(' ');
   const [x,y] = points[points.length - 1];
   return <svg className="gym-chart" viewBox="0 0 272 104" role="img" aria-label={label}>

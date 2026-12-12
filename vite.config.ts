@@ -43,6 +43,8 @@ export default defineConfig({
         start_url: '../',
         scope: '../',
         display: 'standalone',
+        background_color: '#0b0b0c',
+        theme_color: '#0b0b0c',
         icons: [{src: 'gym-icon.svg', sizes: 'any', type: 'image/svg+xml'}],
       })});
       const files = Object.keys(bundle).filter(path => /\.(js|css|ttf)$/.test(path));

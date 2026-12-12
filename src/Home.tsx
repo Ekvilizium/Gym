@@ -1,9 +1,129 @@
+import {useState} from 'react';
 import {ask} from './diary-dialog.js';
 import {readDiaryRaw} from './diary-store.js';
-import {selectWorkout} from './workout-context';
-import {useState} from 'react';
+import {openCurrentWorkout,selectWorkout} from './workout-context';
 import {removeDraft,confirmDraftRemoval,clearDraftTimer,moveDraft} from './drafts';
-import {loadState} from './storage';import {volume} from './engine';import {classify} from './exerciseCatalog';
-type Day={id:string;name:string;focus?:string;ex:{name:string;sets?:number}[]};type Plan={id:string;name:string;days:Day[]};
-const iso=(d:Date)=>d.toLocaleDateString('sv-SE');const weekdays=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
-export default function Home({navigate}:{navigate:(s:string)=>void}){const [,refresh]=useState(0);const [error,setError]=useState('');const state=loadState();const raw=state as ({active?:string;plans:Plan[]}|null);const plans:Plan[]=raw?.plans||[],p=plans.find(p=>p.id===raw?.active)||plans[0];const today=iso(new Date());const entries=Object.entries(state?.sessions||{});const draft=entries.filter(([key,s])=>{const [,pid,did]=key.split('|');return !s.finished&&pid===p?.id&&p?.days.some(d=>d.id===did)&&s.ex.some(e=>e.rows.some(r=>r.done||String(r.w??'').trim()!==''||String(r.r??'').trim()!==''))}).sort((a,b)=>b[1].date.localeCompare(a[1].date))[0];const now=new Date();const monday=new Date(now);monday.setDate(now.getDate()-(now.getDay()+6)%7);const weekStart=iso(monday);const doneThisWeek=(id:string)=>entries.some(([k,s])=>{const [,pid,did]=k.split('|');return pid===p?.id&&did===id&&s.finished&&s.date>=weekStart&&s.date<=today});const scheduledToday=p?.days.find(x=>x.name.toLowerCase().startsWith(weekdays[now.getDay()]));const missed=p?.days.filter(x=>{const wd=weekdays.findIndex(w=>x.name.toLowerCase().startsWith(w));return wd>=0&&(wd+6)%7<(now.getDay()+6)%7&&!doneThisWeek(x.id)}).sort((a,b)=>(weekdays.findIndex(w=>b.name.toLowerCase().startsWith(w))+6)%7-(weekdays.findIndex(w=>a.name.toLowerCase().startsWith(w))+6)%7)[0];const next=scheduledToday&&!doneThisWeek(scheduledToday.id)?scheduledToday:missed;const targetDate=today;const [choose,setChoose]=useState(false);function start(day:Day){selectWorkout(today,day.id,undefined,false);localStorage.setItem('gym-focus-open','1');navigate('workout')}const completed=entries.filter(([,s])=>s.finished&&s.date<=today).sort((a,b)=>a[1].date.localeCompare(b[1].date));const week=completed.filter(([,s])=>Date.parse(today)-Date.parse(s.date)<7*86400000);const rows=week.flatMap(([,s])=>s.ex.flatMap(e=>e.rows.filter(r=>r.done)));const groups:Record<string,number>={};const best:Record<string,number>={};const records:{name:string;weight:number;date:string;old:number}[]=[];for(const [,s] of completed){for(const e of s.ex){const work=e.rows.filter(r=>r.done&&(!r.kind||r.kind==='work')&&Number(r.w)>0&&Number.isFinite(Number(r.w)));if(work.length){const w=Math.max(...work.map(r=>Number(r.w)));if(best[e.name]!==undefined&&w>best[e.name])records.push({name:e.name,weight:w,date:s.date,old:best[e.name]});best[e.name]=Math.max(best[e.name]||0,w)}}}for(const [,s] of week)for(const e of s.ex){const g=classify(e.name);groups[g]=(groups[g]||0)+e.rows.filter(r=>r.done&&(!r.kind||r.kind==='work'||r.kind==='drop')).length}const ranked=Object.entries(groups).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).slice(0,3);const recent=records.filter(r=>Date.parse(today)-Date.parse(r.date)<7*86400000).reverse().slice(0,3);return <section><h1>Главная</h1><div className="card"><small>{p?.name||'Нет активной программы'}</small><h2>{draft?'Продолжить тренировку':next===missed&&missed?'Пропущенная тренировка':next?'Сегодня тренировка':p?'Сегодня по расписанию отдых':'Создай программу'}</h2><p>{draft?(p?.days.find(d=>d.id===draft[0].split('|')[2])?.name||'Тренировка')+' · '+draft[1].date:next?next.name+' · '+targetDate+' · '+(next.focus||'') :p?'Можно выбрать тренировку из программы':'Добавь тренировочные дни'}</p><button className="primary wide" onClick={()=>{if(!next&&!draft){if(p)setChoose(v=>!v);else navigate('plans');return}selectWorkout(draft?.[1].date||targetDate,draft?.[0].split('|')[2]||next?.id||'',draft?.[0].split('|')[1],!!draft);localStorage.setItem('gym-focus-open','1');navigate('workout')}}>{draft?'Продолжить':next===missed&&missed?'Выполнить сегодня':next?'Начать тренировку':p?'Выбрать тренировку':'Создать программу'}</button>{draft&&draft[1].date<today&&<button className="wide" onClick={async()=>{const expected=readDiaryRaw();if(!await ask('Перенести незавершённую тренировку на сегодня? Все подходы и заметки сохранятся.','Перенести'))return;try{await moveDraft(draft[0],today,expected);clearDraftTimer(draft[0]);selectWorkout(today,draft[0].split('|')[2],draft[0].split('|')[1]);localStorage.setItem('gym-focus-open','1');navigate('workout')}catch{setError('Не удалось перенести: возможно, на сегодня уже есть эта тренировка.')}}}>Перенести на сегодня и продолжить</button>}{draft&&<button className="wide" style={{color:'#ef7777'}} onClick={async()=>{const expected=readDiaryRaw();if(!await confirmDraftRemoval())return;try{await removeDraft(draft[0],expected);clearDraftTimer(draft[0]);setError('');refresh(n=>n+1)}catch{setError('Не удалось отменить тренировку')}}}>Отменить тренировку</button>}{!draft&&p&&next&&<button className="wide" onClick={()=>setChoose(v=>!v)}>Выбрать другую тренировку</button>}{!draft&&choose&&p&&<div>{p.days.map(d=><button key={d.id} className="wide" onClick={()=>start(d)}>{d.name} · {d.ex.length} упр. · {doneThisWeek(d.id)?'Выполнена на этой неделе':d.id===missed?.id?'Пропущена':'Доступна'}</button>)}</div>}{error&&<p role="alert">{error}</p>}</div><h2>Последние 7 дней</h2><div className="grid"><div className="metric"><small>Тренировок</small><b>{week.length}</b></div><div className="metric"><small>Подходов</small><b>{rows.length}</b></div><div className="metric"><small>Тоннаж, кг</small><b>{Math.round(week.reduce((n,[,s])=>n+volume(s),0)).toLocaleString('ru-RU')}</b></div></div><div className="card"><h2>Нагрузка на мышцы</h2>{ranked.length?ranked.map(([g,n])=><div key={g}><div className="row" style={{justifyContent:'space-between'}}><span>{g}</span><b>{n} подх.</b></div><progress max={ranked[0][1]} value={n}/></div>):<p>Пока нет выполненных рабочих подходов.</p>}<button className="wide" onClick={()=>navigate('recovery')}>Анатомия нагрузки</button></div><div className="card"><h2>Новые рекорды за неделю</h2>{recent.length?recent.map((r,i)=><p key={i}>{r.name} · <b>{r.weight} кг</b> (+{Math.round((r.weight-r.old)*100)/100} кг)</p>):<p>Новых рекордов рабочего веса пока нет.</p>}<button className="wide" onClick={()=>navigate('progress')}>Вся статистика</button></div><div className="grid"><button className="card" onClick={()=>navigate('calendar')}>Календарь</button><button className="card" onClick={()=>navigate('plans')}>Программы</button></div></section>}
+import {loadState} from './storage';
+import {volume} from './engine';
+import {Button,Card,Sheet} from './design/components';
+import {Destination,PageAction,ScreenHeading,formatNumber,shortDate} from './design/screens';
+import {Icon} from './design/icons';
+
+type Day = {id:string;name:string;focus?:string;ex:{name:string;sets?:number}[]};
+type Plan = {id:string;name:string;days:Day[]};
+const iso = (date: Date) => date.toLocaleDateString('sv-SE');
+const weekdays = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+
+export default function Home({navigate}: {navigate:(screen:string)=>void}) {
+  const [,refresh] = useState(0);
+  const [error,setError] = useState('');
+  const [panel,setPanel] = useState<'days'|'draft'|null>(null);
+  const state = loadState();
+  const raw = state as ({active?:string;plans:Plan[]}|null);
+  const plans = raw?.plans ?? [];
+  const plan = plans.find(item=>item.id===raw?.active) ?? plans[0];
+  const now = new Date();
+  const today = iso(now);
+  const monday = new Date(now);
+  monday.setDate(now.getDate()-(now.getDay()+6)%7);
+  const weekStart = iso(monday);
+  const entries = Object.entries(state?.sessions ?? {});
+  const draft = entries.filter(([key,session]) => {
+    const [,pid,did] = key.split('|');
+    return !session.finished && pid===plan?.id && plan?.days.some(day=>day.id===did)
+      && session.ex.some(exercise=>exercise.rows.some(row=>row.done || String(row.w??'').trim()!=='' || String(row.r??'').trim()!==''));
+  }).sort((a,b)=>b[1].date.localeCompare(a[1].date))[0];
+  const doneThisWeek = (id:string) => entries.some(([key,session]) => {
+    const [,pid,did] = key.split('|');
+    return pid===plan?.id && did===id && session.finished && session.date>=weekStart && session.date<=today;
+  });
+  const scheduled = plan?.days.find(day=>day.name.toLowerCase().startsWith(weekdays[now.getDay()]));
+  const missed = plan?.days.filter(day=>{
+    const index = weekdays.findIndex(value=>day.name.toLowerCase().startsWith(value));
+    return index>=0 && (index+6)%7<(now.getDay()+6)%7 && !doneThisWeek(day.id);
+  }).sort((a,b)=>(weekdays.findIndex(day=>b.name.toLowerCase().startsWith(day))+6)%7-(weekdays.findIndex(day=>a.name.toLowerCase().startsWith(day))+6)%7)[0];
+  const next = scheduled && !doneThisWeek(scheduled.id) ? scheduled : missed;
+  const draftDay = draft && plan?.days.find(day=>day.id===draft[0].split('|')[2]);
+  const completed = entries.filter(([,session])=>session.finished && session.date<=today);
+  const week = Array.from({length:7},(_,index)=>{
+    const date = new Date(monday);
+    date.setDate(monday.getDate()+index);
+    const value = iso(date);
+    return {date,value,done:completed.some(([,session])=>session.date===value)};
+  });
+  const distance = (date:string) => (Date.parse(today)-Date.parse(date))/86400000;
+  const recent = completed.filter(([,session])=>distance(session.date)<7);
+  const lastWeek = completed.filter(([,session])=>distance(session.date)>=7 && distance(session.date)<14);
+  const moved = Math.round(recent.reduce((sum,[,session])=>sum+volume(session),0));
+  const difference = moved-Math.round(lastWeek.reduce((sum,[,session])=>sum+volume(session),0));
+  const available = Boolean(plan?.days.length);
+  const daysUntil = (day:Day) => {
+    const index=weekdays.findIndex(value=>day.name.toLowerCase().startsWith(value));
+    return index<0 ? 8 : (index-now.getDay()+6)%7+1;
+  };
+  const upcoming = plan?.days.slice().sort((a,b)=>daysUntil(a)-daysUntil(b))[0];
+  const headline = draft ? 'Продолжи тренировку' : next ? next===missed ? 'Пропущенная тренировка' : 'День тренировки' : available ? 'День отдыха' : 'Начни с программы';
+  const primary = draft ? 'Продолжить тренировку' : next ? 'Начать тренировку' : available ? 'Выбрать тренировку' : 'Создать программу';
+
+  function start(day?: Day) {
+    if (day) selectWorkout(today,day.id,undefined,false);
+    else if (draft) selectWorkout(draft[1].date,draft[0].split('|')[2],draft[0].split('|')[1],true);
+    else if (next) selectWorkout(today,next.id,undefined,false);
+    else if (available) {setPanel('days');return;}
+    else {navigate('plans');return;}
+    localStorage.setItem('gym-focus-open','1');
+    navigate('workout');
+  }
+
+  async function action(move: boolean) {
+    if (!draft) return;
+    const expected = readDiaryRaw();
+    const approved = move ? await ask('Перенести тренировку на сегодня? Подходы и заметки сохранятся.','Перенести') : await confirmDraftRemoval();
+    if (!approved) return;
+    try {
+      if (move) await moveDraft(draft[0],today,expected);
+      else await removeDraft(draft[0],expected);
+      clearDraftTimer(draft[0]);
+      setPanel(null);
+      setError('');
+      if (move) {
+        selectWorkout(today,draft[0].split('|')[2],draft[0].split('|')[1]);
+        localStorage.setItem('gym-focus-open','1');
+        navigate('workout');
+      } else refresh(value=>value+1);
+    } catch {setError(move ? 'Не удалось перенести тренировку на сегодня.' : 'Не удалось отменить тренировку.');}
+  }
+
+  return <section className="gym-home">
+    <ScreenHeading title="Сегодня" detail={now.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}/>
+    <Card className="gym-today-card">
+      <div className="gym-today-context"><span>{plan?.name ?? 'Программа тренировок'}</span><span aria-hidden="true"><Icon name="lift"/></span></div>
+      <h2>{headline}</h2>
+      <p>{draft ? (draftDay?.name ?? 'Тренировка') + ' · ' + shortDate(draft[1].date)
+        : next ? [next.name,next.focus].filter(Boolean).join(' · ') : upcoming ? 'Следующая · '+upcoming.name : 'Добавь дни и упражнения.'}</p>
+      {error && <p role="alert">{error}</p>}
+      {(draft || next) && <Button tone="quiet" className="gym-full-button" onClick={()=>setPanel(draft ? 'draft' : 'days')}>{draft ? 'Действия с черновиком' : 'Выбрать другую тренировку'}</Button>}
+    </Card>
+    <section className="gym-home-week" aria-label="На этой неделе">
+      <div className="gym-section-title"><h2>На этой неделе</h2><Button tone="quiet" icon="calendar" aria-label="Календарь тренировок" onClick={()=>navigate('calendar')}/></div>
+      <div className="gym-week-strip">
+        {week.map(({date,value,done})=><div key={value} aria-label={shortDate(value)+(done?', тренировка завершена':'')}
+          className={(value===today?'gym-week-today ':'')+(done?'gym-week-done':'')}>
+          <span>{date.toLocaleDateString('ru-RU',{weekday:'short'})}</span><strong>{date.getDate()}</strong><i aria-hidden="true"/>
+        </div>)}
+      </div>
+    </section>
+    <Destination icon="history" title={moved ? formatNumber(moved)+' кг за 7 дней' : 'Прогресс тренировок'}
+      detail={moved ? (difference>0?'+':'')+formatNumber(difference)+' кг к предыдущим 7 дням' : 'Объём появится после первой тренировки'} onClick={()=>navigate('progress')}/>
+    <Button tone="quiet" className="gym-full-button" onClick={()=>{openCurrentWorkout();localStorage.setItem('gym-focus-open','0');navigate('workout');}}>Открыть журнал подходов</Button>
+    <PageAction><Button tone="primary" icon="lift" className="gym-full-button" onClick={()=>start()}>{primary}</Button></PageAction>
+    {panel && <Sheet title={panel==='days'?'Выбрать тренировку':'Черновик тренировки'} onClose={()=>setPanel(null)}>
+      {panel==='days' && plan?.days.map(day=><Destination key={day.id} icon="lift" title={day.name}
+        detail={day.ex.length+' упр.'+(doneThisWeek(day.id)?' · Уже выполнена на этой неделе':'')} onClick={()=>start(day)}/>)}
+      {panel==='draft' && draft && <>
+        {draft[1].date<today && <Button onClick={()=>void action(true)}>Перенести на сегодня</Button>}
+        <Button className="gym-destructive" onClick={()=>void action(false)}>Отменить тренировку</Button>
+      </>}
+    </Sheet>}
+  </section>;
+}

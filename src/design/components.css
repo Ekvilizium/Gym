@@ -57,7 +57,7 @@
 .gym-chart-trace { transform-origin: left; animation: gym-fill var(--gym-slow) var(--gym-enter) both; }
 .gym-tabs { position: relative; isolation: isolate; display: grid; padding: 4px; gap: 0; border-radius: var(--gym-control); background: var(--gym-surface); }
 .gym-tabs > button { min-width: 0; font-size: var(--gym-sm); }
-.gym-tabs > button[aria-pressed='true'] { color: var(--gym-accent); }
+.gym-tabs > button[aria-pressed='true'] { --gym-button-fg: var(--gym-accent); }
 .gym-tab-indicator { position: absolute; inset: 4px auto 4px 0; z-index: -1; padding-inline: 4px; transition: transform var(--gym-mid) var(--gym-enter); }
 .gym-tab-indicator::before { content: ''; display: block; height: 100%; border-radius: var(--gym-control); background: var(--gym-raised); }
 

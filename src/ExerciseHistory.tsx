@@ -1,3 +1,56 @@
+import {useState} from 'react';
+import {createPortal} from 'react-dom';
 import {progression} from './progression';
-import {useState} from 'react';import {loadState} from './storage';
-export default function ExerciseHistory({name,close}:{name:string;close:()=>void}){const [period,setPeriod]=useState(90),[metric,setMetric]=useState<'weight'|'reps'|'volume'>('weight');const state=loadState();const trend=progression(Object.values(state?.sessions||{}),name);const cutoff=new Date();cutoff.setDate(cutoff.getDate()-period+1);const minDate=cutoff.toLocaleDateString('sv-SE');const entries=Object.entries(state?.sessions||{}).filter(([,s])=>s.finished&&(!period||s.date>=minDate)).flatMap(([id,s])=>{const rows=s.ex.filter(e=>e.name===name).flatMap(e=>e.rows).filter(r=>r.done&&Number(r.r)>0&&Number.isFinite(Number(r.w))&&Number(r.w)>=0);const work=rows.filter(r=>!r.kind||r.kind==='work');if(!rows.length)return [];return [{id,date:s.date,rows,weight:work.length?Math.max(...work.map(r=>Number(r.w))):null,reps:work.length?Math.max(...work.map(r=>Number(r.r))):null,volume:rows.reduce((n,r)=>n+Number(r.w)*Number(r.r),0)}]}).sort((a,b)=>a.date.localeCompare(b.date));const points=entries.filter(e=>e[metric]!==null);const values=points.map(e=>Number(e[metric]));const low=Math.min(0,...values),high=Math.max(1,...values),xy=values.map((v,i)=>[24+(values.length===1?136:i*272/(values.length-1)),126-(v-low)*102/(high-low)]);const work=entries.flatMap(e=>e.rows).filter(r=>!r.kind||r.kind==='work');const best=work.reduce<typeof work[number]|null>((a,r)=>!a||Number(r.w)>Number(a.w)||Number(r.w)===Number(a.w)&&Number(r.r)>Number(a.r)?r:a,null);const delta=values.length>1?Math.round((values[values.length-1]-values[0])*100)/100:null;return <div className="exercise-picker-backdrop" onClick={close}><div className="card workout-calendar-dialog" role="dialog" aria-modal="true" aria-label="История упражнения" onClick={e=>e.stopPropagation()}><div className="row" style={{justifyContent:'space-between'}}><b>История упражнения</b><button aria-label="Закрыть" onClick={close}>×</button></div><h2>{name}</h2><div className="row">{[7,30,90,0].map(n=><button key={n} className={period===n?'primary':''} onClick={()=>setPeriod(n)}>{n?n+' дн.':'Всё'}</button>)}</div><div className="grid"><div className="metric"><small>Тренировок</small><b>{entries.length}</b></div><div className="metric"><small>Лучший рабочий подход</small><b>{best?best.w+' × '+best.r:'—'}</b></div></div><div className="row">{([['weight','Вес'],['reps','Повторы'],['volume','Тоннаж']] as const).map(([k,l])=><button key={k} className={metric===k?'primary':''} onClick={()=>setMetric(k)}>{l}</button>)}</div>{values.length>0?<><div className="row"><b>{values[values.length-1]} {metric==='reps'?'повт.':'кг'}</b><small>Изменение: {delta===null?'—':(delta>0?'+':'')+delta}</small></div><svg viewBox="0 0 320 155" width="100%" role="img" aria-label="Динамика результатов"><path d="M24 24V126H296" fill="none" stroke="currentColor" opacity=".3"/><polyline points={xy.map(p=>p.join(',')).join(' ')} fill="none" stroke="var(--green)" strokeWidth="2.5"/>{xy.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3.5" fill="var(--green)"/>)}<text x="24" y="145" fontSize="10" fill="currentColor">{points[0].date.slice(5)}</text><text x="296" y="145" textAnchor="end" fontSize="10" fill="currentColor">{points[points.length-1].date.slice(5)}</text></svg></>:<p className="muted">Нет данных для графика.</p>}<small className="muted">Вес и повторы — максимум рабочих подходов за тренировку. Тоннаж включает все выполненные подходы.</small><div className="card"><h3>Тренд нагрузки</h3><b>{({insufficient:'Недостаточно данных',up:'Рост результатов',steady:'Стабильные результаты',down:'Снижение результатов'})[trend.status]}</b><p>{trend.change===null?'Нужно минимум 4 завершённые тренировки с рабочими подходами до 10 повторений.':(trend.change>0?'+':'')+trend.change+'% по оценке силы за последние 4 тренировки'}</p><small>{({insufficient:'Продолжай записывать подходы.',up:'Сохраняй постепенную прогрессию.',steady:'Проверь динамику повторений, RIR и восстановление. Стабильность не обязательно означает застой.',down:'Проверь сон, усталость и технику. Не увеличивай нагрузку автоматически.'})[trend.status]}</small></div><h3>История подходов</h3>{[...entries].reverse().map(e=><details className="card" key={e.id}><summary>{e.date} · {e.rows.length} подх. · {Math.round(e.volume)} кг</summary>{e.rows.map((r,i)=><div className="row" key={i}><small>{i+1}. {r.kind==='warmup'?'Разминка':r.kind==='drop'?'Дроп':'Рабочий'}</small><b>{r.w} кг × {r.r}</b>{r.rir!==undefined&&r.rir!==''&&<small>RIR {r.rir}</small>}</div>)}</details>)}</div></div>}
+import {loadState} from './storage';
+import {Card,Chart,Sheet,Tabs} from './design/components';
+import {formatNumber,shortDate} from './design/screens';
+
+const periods=[{id:'7',label:'7 дн.'},{id:'30',label:'30 дн.'},{id:'90',label:'90 дн.'},{id:'0',label:'Всё'}];
+const metrics=[{id:'weight',label:'Вес'},{id:'reps',label:'Повторы'},{id:'volume',label:'Тоннаж'}];
+type Metric='weight'|'reps'|'volume';
+
+export default function ExerciseHistory({name,close}:{name:string;close:()=>void}) {
+  const [period,setPeriod]=useState(90);
+  const [metric,setMetric]=useState<Metric>('weight');
+  const state=loadState();
+  const trend=progression(Object.values(state?.sessions??{}),name);
+  const cutoff=new Date();
+  cutoff.setDate(cutoff.getDate()-period+1);
+  const minDate=cutoff.toLocaleDateString('sv-SE');
+  const entries=Object.entries(state?.sessions??{}).filter(([,item])=>item.finished&&(!period||item.date>=minDate)).flatMap(([id,item])=>{
+    const rows=item.ex.filter(exercise=>exercise.name===name).flatMap(exercise=>exercise.rows)
+      .filter(row=>row.done&&Number(row.r)>0&&Number.isFinite(Number(row.w))&&Number(row.w)>=0);
+    if(!rows.length)return [];
+    const work=rows.filter(row=>!row.kind||row.kind==='work');
+    return [{id,date:item.date,rows,weight:work.length?Math.max(...work.map(row=>Number(row.w))):null,
+      reps:work.length?Math.max(...work.map(row=>Number(row.r))):null,volume:rows.reduce((sum,row)=>sum+Number(row.w)*Number(row.r),0)}];
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+  const points=entries.filter(item=>item[metric]!==null);
+  const values=points.map(item=>Number(item[metric]));
+  const work=entries.flatMap(item=>item.rows).filter(row=>!row.kind||row.kind==='work');
+  const best=work.reduce<typeof work[number]|null>((past,row)=>!past||Number(row.w)>Number(past.w)||Number(row.w)===Number(past.w)&&Number(row.r)>Number(past.r)?row:past,null);
+  const delta=values.length>1?Math.round((values.at(-1)!-values[0])*100)/100:null;
+  return createPortal(<Sheet title="История упражнения" onClose={close}>
+    <h3>{name}</h3>
+    <Tabs items={periods} value={String(period)} onChange={item=>setPeriod(Number(item))} label="Период упражнения"/>
+    <Tabs items={metrics} value={metric} onChange={item=>setMetric(item as Metric)} label="Показатель"/>
+    <div className="gym-stat-grid">
+      <Card><small>Тренировок</small><b>{entries.length}</b></Card>
+      <Card><small>Лучший подход</small><b>{best?best.w+' × '+best.r:'—'}</b></Card>
+    </div>
+    {values.length>0&&<div className="gym-chart-number"><strong>{formatNumber(values.at(-1)!)} <small>{metric==='reps'?'повт.':'кг'}</small></strong>
+      {delta!==null&&<span>{delta>0?'+':''}{formatNumber(delta)} за период</span>}</div>}
+    <Chart values={values} key={metric+':'+period} label="Динамика результатов"/>
+    {points.length>0&&<div className="gym-chart-dates"><small>{shortDate(points[0].date)}</small><small>{shortDate(points.at(-1)!.date)}</small></div>}
+    <small>Вес и повторы — максимум рабочих подходов за тренировку. Тоннаж включает все выполненные подходы.</small>
+    <Card>
+      <h3>{({insufficient:'Недостаточно данных',up:'Рост результатов',steady:'Стабильные результаты',down:'Снижение результатов'})[trend.status]}</h3>
+      <p>{trend.change===null?'Нужно минимум 4 завершённые тренировки с рабочими подходами до 10 повторений.':(trend.change>0?'+':'')+trend.change+'% по оценке силы за последние 4 тренировки'}</p>
+      <small>{({insufficient:'Продолжай записывать подходы.',up:'Сохраняй постепенную прогрессию.',steady:'Проверь динамику повторений, RIR и восстановление.',down:'Проверь сон, усталость и технику.'})[trend.status]}</small>
+    </Card>
+    {entries.length>0&&<h3>История подходов</h3>}
+    {entries.slice().reverse().map(item=><details className="gym-card" key={item.id}><summary>{shortDate(item.date)} · {item.rows.length} подх. · {formatNumber(Math.round(item.volume))} кг</summary>
+      {item.rows.map((row,index)=><div className="gym-history-row" key={index}><small>{index+1}. {row.kind==='warmup'?'Разминка':row.kind==='drop'?'Дроп':'Рабочий'}</small><b>{row.w} кг × {row.r}</b>
+        {row.rir!==undefined&&row.rir!==''&&<small>RIR {row.rir}</small>}</div>)}</details>)}
+  </Sheet>,document.body);
+}

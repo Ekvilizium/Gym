@@ -1,5 +1,39 @@
 import {readDiaryRaw,writeDiary} from './diary-store.js';
 import {useState} from 'react';
-type SettingsData={rest:number;theme?:string;accent?:string;[key:string]:unknown};
-export function applyAppearance(s:SettingsData){document.documentElement.dataset.theme=s.theme==='light'?'light':'dark';document.documentElement.dataset.accent=['lime','blue','orange'].includes(s.accent||'')?s.accent!:'lime'}
-export default function Settings(){const [s,setS]=useState<SettingsData>(()=>JSON.parse(readDiaryRaw()||'{}')),[error,setError]=useState('');function update(p:Partial<SettingsData>){try{const next={...JSON.parse(readDiaryRaw()||'{}'),...p};if(next.version!==3)throw Error();writeDiary(next);setS(next);applyAppearance(next);setError('')}catch{setError('Не удалось сохранить настройки')}}return <section><h1>Настройки</h1>{error&&<p role="alert">{error}</p>}<div className="card"><h2>Оформление</h2><label>Тема<select value={s.theme||'dark'} onChange={e=>update({theme:e.target.value})}><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label><label>Акцент<select value={s.accent||'lime'} onChange={e=>update({accent:e.target.value})}><option value="lime">Лайм</option><option value="blue">Голубой</option><option value="orange">Оранжевый</option></select></label></div><div className="card"><h2>Тренировка</h2><label>Отдых между подходами: {s.rest||90} сек.<input type="range" min="10" max="300" step="5" value={s.rest||90} onChange={e=>update({rest:Number(e.target.value)})}/></label><div className="row">{[60,90,120,180].map(n=><button key={n} className={s.rest===n?'primary':''} onClick={()=>update({rest:n})}>{n} с</button>)}</div></div><p className="muted">Настройки сохраняются локально и входят в полную резервную копию.</p></section>}
+import {Button,Card,Tabs} from './design/components';
+import {ScreenHeading} from './design/screens';
+
+type SettingsData={rest:number;theme?:string;accent?:string;version?:number;[key:string]:unknown};
+const themes=[{id:'dark',label:'Тёмная'},{id:'light',label:'Светлая'}];
+
+export function applyAppearance(state:SettingsData) {
+  document.documentElement.dataset.theme=state.theme==='light'?'light':'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',state.theme==='light'?'#f6f5f2':'#0b0b0c');
+  document.documentElement.dataset.accent=['lime','blue','orange'].includes(state.accent||'')?state.accent!:'lime';
+}
+
+export default function Settings() {
+  const [state,setState]=useState<SettingsData>(()=>JSON.parse(readDiaryRaw()||'{}'));
+  const [error,setError]=useState('');
+  function update(patch:Partial<SettingsData>) {
+    try {
+      const raw=readDiaryRaw();
+      const next={...JSON.parse(raw||'{}'),...patch};
+      if(next.version!==3)throw Error();
+      writeDiary(next,raw);setState(next);applyAppearance(next);setError('');
+    } catch {setError('Не удалось сохранить настройки.');}
+  }
+  return <section className="gym-settings-stack">
+    <ScreenHeading title="Настройки"/>
+    {error&&<p role="alert">{error}</p>}
+    <Card>
+      <h2>Тема</h2>
+      <Tabs items={themes} value={state.theme==='light'?'light':'dark'} onChange={theme=>update({theme})} label="Цветовая тема"/>
+    </Card>
+    <Card>
+      <h2>Отдых между подходами</h2>
+      <label>Длительность · {state.rest||90} сек.<input type="range" min="10" max="300" step="5" value={state.rest||90} onChange={event=>update({rest:Number(event.target.value)})}/></label>
+      <div className="row">{[60,90,120,180].map(value=><Button key={value} tone={state.rest===value?'primary':'secondary'} aria-pressed={state.rest===value} onClick={()=>update({rest:value})}>{value} с</Button>)}</div>
+    </Card>
+  </section>;
+}
