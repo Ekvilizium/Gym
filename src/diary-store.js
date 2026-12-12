@@ -118,7 +118,8 @@ export function createDiaryStore(storage, locks, notify = () => {}, requestPersi
 }
 
 let browserStore;
-export function diaryStore() {
+let accountStore;
+export function guestDiaryStore() {
   browserStore ??= createDiaryStore(
     window.localStorage,
     navigator.locks,
@@ -127,6 +128,16 @@ export function diaryStore() {
     GymMedia.saveMigration,
   );
   return browserStore;
+}
+
+export function selectDiaryStore(store, previous) {
+  if (previous && accountStore !== previous) return;
+  accountStore = store;
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+}
+
+export function diaryStore() {
+  return accountStore ?? guestDiaryStore();
 }
 
 export function readDiaryRaw() {

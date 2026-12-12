@@ -1,5 +1,5 @@
 import { read } from './engine';
-import { readDiaryRaw, writeDiary } from './diary-store.js';
+import { guestDiaryStore, readDiaryRaw } from './diary-store.js';
 import { parsePhotos } from './diary-format.js';
 import { GymMedia, type Photo } from './diary-media.js';
 
@@ -13,12 +13,13 @@ export function putPhoto(photo: Photo) {
 }
 
 export async function migrateInlinePhotos() {
-  const raw = readDiaryRaw();
+  const guest = guestDiaryStore();
+  const raw = guest.read();
   if (raw === null || !read(raw)) return;
   const state = JSON.parse(raw);
   if (!Array.isArray(state.progressPhotos) || !state.progressPhotos.length) return;
   const copied = parsePhotos(state.progressPhotos);
   await GymMedia.addPhotos(copied.map(GymMedia.decodePhoto));
   delete state.progressPhotos;
-  await writeDiary(state, raw).result;
+  await guest.write(state, raw).result;
 }

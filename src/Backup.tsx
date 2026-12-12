@@ -5,6 +5,7 @@ import { ask } from './diary-dialog.js';
 import { GymMedia, type Photo } from './diary-media.js';
 import { read } from './engine';
 import { RECOVERY_KEY, readDiaryRaw, writeDiary } from './diary-store.js';
+import type { AccountDiary } from './cloud/sync';
 
 const today = () => new Date().toLocaleDateString('sv-SE');
 
@@ -28,7 +29,7 @@ async function fullCopy(raw: string, photos: Photo[]) {
   }, null, 2);
 }
 
-export default function Backup({ damaged = false }: {damaged?: boolean}) {
+export default function Backup({ damaged = false, account }: {damaged?: boolean; account?: AccountDiary}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -39,7 +40,7 @@ export default function Backup({ damaged = false }: {damaged?: boolean}) {
       const raw = readDiaryRaw();
       if (raw === null || !read(raw)) throw new Error('Нет данных');
       try {
-        downloadDiary(await fullCopy(raw, await GymMedia.photos()));
+        downloadDiary(await fullCopy(raw, account ? [] : await GymMedia.photos()));
         setMessage('Файл резервной копии подготовлен.');
       } catch {
         downloadDiary(raw);
@@ -81,6 +82,14 @@ export default function Backup({ damaged = false }: {damaged?: boolean}) {
     setMessage('');
     try {
       const incoming = parseBackup(await file.text(), defaultPlan);
+      if (account) {
+        if (!incoming.state) throw new Error('Копию фото можно восстановить в локальном дневнике.');
+        if (await ask('Добавить записи из файла в аккаунт? Текущие записи сохранятся. Фото останутся в исходном файле.','Добавить')) {
+          if (!await account.importLocal(JSON.stringify(incoming.state))) throw new Error('Записи из файла не добавились.');
+          setMessage('Записи добавлены. Новые тренировки появятся в базе после синхронизации.');
+        }
+        return;
+      }
       const before = readDiaryRaw();
       const label = incoming.state
         ? 'Заменить дневник данными из файла? Предыдущие записи будут доступны в резервной копии.'
@@ -109,15 +118,15 @@ export default function Backup({ damaged = false }: {damaged?: boolean}) {
     <h1>Резервная копия</h1>
     <div className="card">
       <h2>Все данные в одном файле</h2>
-      <p>Тренировки, программы, питание, профиль, замеры и фотографии. Файл содержит личные данные.</p>
+      <p>{account ? 'Тренировки, программы, питание, профиль и замеры.' : 'Тренировки, программы, питание, профиль, замеры и фотографии.'} Файл содержит личные данные.</p>
       {damaged
         ? <button className="primary wide" onClick={exportDamaged}>Скачать повреждённые данные</button>
         : <button className="primary wide" disabled={busy} onClick={() => void exportAll()}>Скачать полную копию</button>}
     </div>
     <div className="card">
       <h2>Восстановление</h2>
-      <p>Перед заменой дневника сохраняется копия. Существующие фотографии остаются.</p>
-      <button className="wide" disabled={busy} onClick={() => void exportBeforeImport()}>Копия до последнего импорта</button>
+      <p>{account ? 'Записи из файла добавляются к облачному дневнику. Фото останутся в исходном файле.' : 'Перед заменой дневника сохраняется копия. Существующие фотографии остаются.'}</p>
+      {!account && <button className="wide" disabled={busy} onClick={() => void exportBeforeImport()}>Копия до последнего импорта</button>}
       <label>Восстановить из JSON
         <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
           const file = event.target.files?.[0];

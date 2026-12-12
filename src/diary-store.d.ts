@@ -25,5 +25,7 @@ export function createDiaryStore(
   archive?: (raw: string) => Promise<void>,
 ): DiaryStore;
 export function diaryStore(): DiaryStore;
+export function guestDiaryStore(): DiaryStore;
+export function selectDiaryStore(store: DiaryStore | null, previous?: DiaryStore): void;
 export function readDiaryRaw(): string | null;
 export function writeDiary(state: object, expected?: string | null): DiaryCommit;
