@@ -8,10 +8,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:webkit
+      - run: npm run test:cloud
       - uses: actions/upload-artifact@v4
         with:
           name: gym-build
           path: dist
+  cloud-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: gym-test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify account isolation and revision checks
+        run: |
+          cat tests/cloud-auth-fixture.sql supabase/migrations/202612120001_gym_google_sync.sql tests/cloud-rls.sql |
+            docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -v ON_ERROR_STOP=1

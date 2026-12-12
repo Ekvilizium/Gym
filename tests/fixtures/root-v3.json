@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "active": "base",
+  "rest": 90,
+  "plans": [{
+    "id": "base",
+    "name": "Моя программа",
+    "days": [{
+      "id": "d0",
+      "name": "Вторник",
+      "focus": "Верх",
+      "ex": [{"id": "e0", "name": "Жим штанги лёжа", "sets": 2, "reps": "6–8"}]
+    }]
+  }],
+  "sessions": {
+    "2026-12-11|base|d0": {
+      "date": "2026-12-11",
+      "plan": "base",
+      "day": "d0",
+      "name": "Вторник",
+      "finished": true,
+      "ex": [{
+        "id": "e0", "name": "Жим штанги лёжа", "sets": 2, "reps": "6–8",
+        "rows": [{"w": "62,5", "r": "8", "done": true, "rir": "2"}, {"w": "", "r": "", "done": false}]
+      }]
+    }
+  },
+  "body": [{"date": "2026-12-11", "w": "80"}],
+  "nutritionGoals": {"k": "2500"},
+  "progressPhotos": [{
+    "id": "fixture-photo",
+    "date": "2026-12-11",
+    "data": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+  }]
+}
