@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
-import { downloadDiary } from '../Backup';
+import { downloadDiary, exportLocalDiary } from '../Backup';
+import { defaultPlan } from '../bootstrap';
 import { ask } from '../diary-dialog.js';
+import { legacyDiary } from '../diary-format.js';
 import { guestDiaryStore } from '../diary-store.js';
 import { parseDiary } from './model';
 import type { SyncState } from './sync';
@@ -26,20 +28,20 @@ export function SyncIndicator({diary, onOpen}: {diary: AccountAccess['diary']; o
   </button>;
 }
 
-export default function AccountPanel({account}: {account: AccountAccess}) {
+export default function AccountPanel({account, signInPage = false}: {account: AccountAccess; signInPage?: boolean}) {
   const diary = account.diary;
   const state = useSyncExternalStore(diary?.subscribe ?? subscribeInactive,diary?.getStatus ?? inactiveState);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   let local: string | null = null;
-  let localCount = 0;
+  let localCount: number | null = null;
   if (diary) {
     try {
-      local = guestDiaryStore().read();
+      const saved = guestDiaryStore().read();
+      local = saved ?? localStorage.getItem('gym-v2');
+      if (saved === null && local !== null) local = JSON.stringify(legacyDiary(JSON.parse(local),defaultPlan));
       if (local) localCount = Object.keys(parseDiary(local).sessions).length;
-    } catch {
-      local = null;
-    }
+    } catch { /* The raw local diary can still be downloaded. */ }
   }
   async function importLocal() {
     if (!diary || !local || !await ask(
@@ -77,10 +79,10 @@ export default function AccountPanel({account}: {account: AccountAccess}) {
 
   if (!account.configured) return null;
   return <section className="card" aria-label="Облачный дневник">
-    <h2>Облачный дневник</h2>
+    {!signInPage && <h2>Облачный дневник</h2>}
     {account.error && <p role="alert">{account.error}</p>}
     {!account.signedIn
-      ? <><p>Войди через Google, чтобы открыть свои тренировки на другом устройстве.</p>
+      ? <><p>Войди через Google, чтобы открыть дневник тренировок.</p>
         <button className="primary wide" onClick={() => void account.signIn()}>Войти через Google</button></>
       : <>
         <p>{account.email ?? 'Google-аккаунт'}</p>
@@ -91,9 +93,10 @@ export default function AccountPanel({account}: {account: AccountAccess}) {
             <button className="wide" onClick={() => downloadDiary(diary.read()!,'gym-local-conflict.json')}>Скачать локальный вариант</button>
             <button className="wide" disabled={busy} onClick={() => void useCloudVersion()}>Загрузить облачный вариант</button>
           </> : <button className="wide" disabled={state.status === 'syncing'} onClick={() => void diary.synchronize()}>Синхронизировать сейчас</button>}
-          {local && <button className="wide" disabled={busy} onClick={() => void importLocal()}>
+          {local && localCount !== null && <button className="wide" disabled={busy} onClick={() => void importLocal()}>
             Перенести локальный дневник{localCount > 0 ? ' · ' + localCount : ''}
           </button>}
+          {local !== null && <button className="wide" onClick={() => void exportLocalDiary(local)}>Скачать локальный дневник</button>}
           {state.recovery && <button className="wide" onClick={() => downloadDiary(state.recovery!,'gym-before-cloud-restore.json')}>Скачать сохранённый локальный вариант</button>}
         </>}
         {account.connectionFailed && <button className="primary wide" onClick={account.retry}>Повторить подключение</button>}
