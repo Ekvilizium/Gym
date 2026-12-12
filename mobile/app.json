@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "GYM Journal",
+    "slug": "gym-journal",
+    "scheme": "gymjournal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.ekvilizium.gymjournal", "buildNumber": "1", "usesAppleSignIn": true },
+    "android": {
+      "package": "com.ekvilizium.gymjournal",
+      "versionCode": 1,
+      "adaptiveIcon": { "backgroundColor": "#14232b", "foregroundImage": "./assets/gym-mark.png" },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-sqlite", "expo-sharing", "expo-secure-store", "expo-status-bar", "expo-web-browser",
+      "expo-apple-authentication", "./plugins/withWindowsCMake", ["expo-notifications", { "color": "#c5f77d" }],
+      ["expo-image-picker", { "photosPermission": "GYM добавляет выбранные фотографии прогресса.", "cameraPermission": "GYM делает фотографии для твоего дневника.", "microphonePermission": false }],
+      ["expo-splash-screen", { "image": "./assets/gym-mark.png", "imageWidth": 210, "backgroundColor": "#14232b" }]
+    ]
+  }
+}
