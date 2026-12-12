@@ -16,7 +16,7 @@ export type Photo = { id: string; date: string; file: string; thumbnail: string;
 export type CustomExercise = { id: string; name: string; primary: string; secondary: string[]; equipment: string; mode: Mode; notes: string };
 
 export const initialProfile: Profile = { name: '', height: null, birthdate: '', goal: '', level: '', schedule: '', avatar: '' };
-export const initialSettings: Settings = { activePlan: 'base', rest: 90, theme: 'system', units: 'kg', alerts: false, sound: true, haptics: true, awake: false, onboarded: false, calories: 0, protein: 0, fat: 0, carbs: 0, water: 0 };
+export const initialSettings: Settings = { activePlan: 'base', rest: 90, theme: 'system', units: 'kg', alerts: false, sound: true, haptics: true, awake: false, onboarded: false, calories: 0, protein: 0, fat: 0, carbs: 0, water: 0, trainingReminder: 0, measurementReminder: 0, reminderHour: 18 };
 
 export function localDate(date = new Date()) {
   const year = date.getFullYear();

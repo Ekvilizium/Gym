@@ -4,7 +4,8 @@ import type { Transfer } from '../domain/import';
 import { all, first, id, profile, run, settings, storageScope, transaction } from './db';
 import { customExercises, favoriteExercises, foods, measurements, photos } from './diary';
 import { getSession, plans, writePlan, writeSession } from './workouts';
-import type { Meal, Measurement } from '../domain/model';
+import { initialProfile, initialSettings, type Meal, type Measurement } from '../domain/model';
+import { importPreferences } from '../domain/merge';
 
 export async function exportDiary(withPhotos = true): Promise<Transfer> {
   const diary: Transfer = {
@@ -71,9 +72,12 @@ export async function importDiary(data: Transfer, replace: boolean, preservePhot
       });
       const before = settings();
       const person = profile();
-      const activePlan = (replace || !before.activePlan) ? data.settings.activePlan ?? before.activePlan : before.activePlan;
-      run('UPDATE settings SET data=? WHERE id=1', JSON.stringify({ ...before, ...data.settings, activePlan, onboarded: true }));
-      run('UPDATE profiles SET data=? WHERE id=1', JSON.stringify({ ...person, ...data.profile, avatar: person.avatar }));
+      const prefs = importPreferences(initialSettings, before, data.settings, replace);
+      const active = first<{ id: string }>('SELECT id FROM plans WHERE id=? AND archived=0', prefs.activePlan)
+        ?? first<{ id: string }>('SELECT id FROM plans WHERE archived=0 ORDER BY id LIMIT 1');
+      const importedProfile = importPreferences(initialProfile, person, data.profile, replace);
+      run('UPDATE settings SET data=? WHERE id=1', JSON.stringify({ ...prefs, activePlan: active?.id ?? 'base', onboarded: true }));
+      run('UPDATE profiles SET data=? WHERE id=1', JSON.stringify({ ...importedProfile, avatar: person.avatar }));
     });
     for (const item of deletedMedia) for (const name of new Set([item.file, item.thumbnail])) {
       try { const file = photoFile(name); if (file.exists) file.delete(); } catch { /* SQLite commit has already succeeded. */ }

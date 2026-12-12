@@ -7,6 +7,7 @@ import { defaultPlan } from '../src/domain/seed';
 import type { SessionEntry, SetResult } from '../src/domain/model';
 import { schema } from '../src/data/schema';
 import { trainingAdvice } from '../src/domain/coach';
+import { importPreferences } from '../src/domain/merge';
 
 const result = (id: string, patch: Partial<SetResult> = {}): SetResult => ({ id, kind: 'work', weight: 50, reps: 10, seconds: null, rir: 2, rpe: null, note: '', done: true, ...patch });
 const entry = (id: string, sets: SetResult[], mode: SessionEntry['mode'] = 'strength'): SessionEntry => ({ id, name: id, exerciseId: id, mode, target: '8–10', seconds: 30, rest: 90, superset: 'group', sets });
@@ -80,6 +81,14 @@ test('legacy v3 maps ids, merged photos, settings, food and measurements', () =>
 test('unsupported and invalid photo files fail before import', () => {
   assert.throws(() => parseTransfer('{"format":"unknown"}'));
   assert.throws(() => parseTransfer('{"format":"gym-photos-v1","photos":[{"id":"a","date":"2026-12-10","data":"file:///private.jpg"}]}'));
+});
+
+test('merging a backup leaves changed local preferences intact', () => {
+  const defaults = { name: '', water: 0, rest: 90 };
+  const local = { name: 'Current', water: 0, rest: 120 };
+  const older = { name: 'Old', water: 1600, rest: 80 };
+  assert.deepEqual(importPreferences(defaults, local, older, false), { name: 'Current', water: 1600, rest: 120 });
+  assert.deepEqual(importPreferences(defaults, local, older, true), older);
 });
 
 test('SQLite preserves workout snapshots and allows a single active workout', () => {
