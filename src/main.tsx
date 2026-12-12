@@ -17,6 +17,8 @@ import Library from './Library';
 import { readDiaryRaw } from './diary-store.js';
 import { migrateInlinePhotos } from './storage';
 import { openCurrentWorkout, selectWorkout } from './workout-context';
+import AccountPanel, { SyncIndicator } from './cloud/AccountPanel';
+import { useAccount, type AccountAccess } from './cloud/useAccount';
 import './legacy.css';
 import './react-motion.css';
 
@@ -45,10 +47,11 @@ class ScreenBoundary extends React.Component<{children: React.ReactNode}, {faile
   }
 }
 
-function App() {
+function App({account}: {account: AccountAccess}) {
   useSyncExternalStore(subscribeDiary, readDiaryRaw);
   const [screen, setScreen] = useState(() => {
     const previous = localStorage.getItem('gym-react-screen');
+    if (account.diary && previous === 'body') return 'profile';
     return previous && previous !== 'legacy' ? previous : 'home';
   });
   useEffect(() => { localStorage.setItem('gym-react-screen', screen); }, [screen]);
@@ -82,7 +85,11 @@ function App() {
   }
   const fallback = <p role="status">Загрузка раздела…</p>;
   return <>
-    <header className="react-brand"><b>GYM<span>TRACKER</span></b><button onClick={() => navigate('profile')} aria-label="Профиль">○</button></header>
+    <header className="react-brand">
+      <b>GYM<span>TRACKER</span></b>
+      <SyncIndicator diary={account.diary} onOpen={() => navigate('profile')}/>
+      <button onClick={() => navigate('profile')} aria-label="Профиль">○</button>
+    </header>
     <div className="react-switch" aria-label="Навигация">
       {names.map(([key,label,icon]) => <button key={key} className={screen === key || (key === 'more' && !primary.includes(screen)) ? 'primary' : ''} onClick={() => tab(key)}>
         <span aria-hidden="true">{icon}</span>{label}
@@ -97,16 +104,19 @@ function App() {
           {screen === 'home' && <Home navigate={navigate}/>}
           {screen === 'workout' && <Workout/>}
           {screen === 'library' && <Library/>}
-          {screen === 'body' && <Body/>}
+          {screen === 'body' && !account.diary && <Body/>}
           {screen === 'measures' && <Measures/>}
           {(screen === 'recovery' || screen === 'anatomy') && <Recovery/>}
-          {screen === 'more' && <><h1>Ещё</h1><div className="more-grid">{more.map(([key,label,description]) =>
+          {screen === 'more' && <><h1>Ещё</h1><div className="more-grid">{more.filter(([key]) =>
+            !account.diary || (key !== 'body' && key !== 'legacy')
+          ).map(([key,label,description]) =>
             <button className="card more-tile" key={key} onClick={() => navigate(key)}><b>{label}</b><small>{description}</small><span>›</span></button>
           )}</div></>}
           {screen === 'plans' && <Plans/>}
           {screen === 'coach' && <Coach/>}
           {screen === 'settings' && <Settings/>}
-          {screen === 'backup' && <Backup/>}
+          {screen === 'backup' && <Backup account={account.diary}/>}
+          {screen === 'profile' && <AccountPanel account={account}/>}
           {(screen === 'nutrition' || screen === 'profile') && <LocalScreens key={screen} screen={screen}/>}
         </div>
       </Suspense>
@@ -114,16 +124,34 @@ function App() {
   </>;
 }
 
+function Product({guestError}: {guestError: boolean}) {
+  const account = useAccount();
+  if (account.initializing || (account.signedIn && !account.diary && !account.connectionFailed)) {
+    return <p role="status">Открываем дневник…</p>;
+  }
+  if (account.signedIn && !account.diary) return <AccountPanel account={account}/>;
+  if (guestError && !account.diary) {
+    return <section>
+      <h1>Не удалось загрузить данные</h1>
+      <p>Существующие записи защищены от перезаписи.</p>
+      <AccountPanel account={account}/>
+      <Backup damaged/>
+    </section>;
+  }
+  return <App key={account.id ?? 'guest'} account={account}/>;
+}
+
 async function start() {
   const root = createRoot(document.getElementById('root')!);
+  let guestError = false;
   try {
     await initialize();
     applyAppearance(JSON.parse(readDiaryRaw() || '{}'));
-    root.render(<App/>);
     void migrateInlinePhotos().catch(() => reportDiaryError('Фото пока остаются в дневнике. Скачай копию.'));
   } catch {
-    root.render(<section><h1>Не удалось загрузить данные</h1><p>Существующие записи защищены от перезаписи.</p><Backup damaged/></section>);
+    guestError = true;
   }
+  root.render(<Product guestError={guestError}/>);
 }
 
 void start();
