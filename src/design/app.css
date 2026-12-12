@@ -158,7 +158,10 @@
 .gym-plans-card .gym-active-plan { color: var(--gym-accent); }
 .gym-plans-editor { display: grid; gap: 12px; }
 .gym-plans-editor details.card { padding: 12px !important; }
-.gym-plans-editor .plan-compact-row { grid-template-columns: 48px minmax(0,1fr) 48px 48px; gap: 4px; }
+.gym-plans-editor .plan-compact-ex { border-bottom: 1px solid var(--gym-line); }
+.gym-plans-editor .plan-compact-row { display: grid; grid-template-columns: 48px minmax(0,1fr) 48px 48px; gap: 4px; }
+.gym-plans-editor .plan-compact-row > button:not(.plan-ex-title) { width: 48px; height: 48px; }
+.gym-plans-editor .plan-ex-title { display: grid; justify-items: start; justify-content: stretch; text-align: left; gap: 2px; }
 .gym-plans-editor button.gym-drag-handle { touch-action: none; cursor: grab; color: var(--gym-muted); }
 .gym-plans-editor .gym-sort-active { position: relative; z-index: 1; background: var(--gym-raised); pointer-events: none; }
 .gym-plans-editor .gym-sort-target { outline: 1px solid var(--gym-accent); outline-offset: -1px; }

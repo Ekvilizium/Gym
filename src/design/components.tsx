@@ -123,8 +123,11 @@ export function Chart({values, label}: {values: number[]; label: string}) {
       <clipPath id={id + '-reveal'}><rect width="272" height="104" className="gym-chart-trace"/></clipPath></defs>
     <path d="M10 24h252M10 57h252M10 90h252" className="gym-chart-guides"/>
     <g clipPath={`url(#${id}-reveal)`}>
-      <polygon points={`10,100 ${path} ${x},100`} fill={`url(#${id})`}/>
-      <polyline points={path}/><circle cx={x} cy={y} r="3.5"/>
+      {points.length > 1 && <>
+        <polygon points={`10,100 ${path} ${x},100`} fill={`url(#${id})`}/>
+        <polyline points={path}/>
+      </>}
+      <circle cx={x} cy={y} r="3.5"/>
     </g>
   </svg>;
 }
