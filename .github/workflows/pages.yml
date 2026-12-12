@@ -19,7 +19,7 @@ jobs:
           ref: main
       - run: |
           mkdir -p site
-          cp index.html sw.js icon.svg manifest.webmanifest site/
+          cp index.html sw.js icon.svg manifest.webmanifest diary-media.js site/
       - uses: actions/checkout@v4
         with:
           ref: engine-next

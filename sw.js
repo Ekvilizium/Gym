@@ -1,4 +1,50 @@
-const CACHE='gym-shell-v7';
-self.addEventListener('install',e=>{e.waitUntil(self.skipWaiting())});
-self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('gym-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})())});
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;if(new URL(e.request.url).pathname.startsWith(new URL('./next/',self.location.href).pathname))return;if(e.request.mode==='navigate'){e.respondWith((async()=>{try{const r=await fetch(e.request,{cache:'no-store'});if(r.ok){const c=await caches.open(CACHE);await c.put(new URL('./index.html',self.location.href).href,r.clone())}return r}catch(err){return await caches.match(new URL('./index.html',self.location.href).href)||Response.error()}})())}});
+const CACHE = 'gym-shell-v8';
+const ROOT = new URL('./', self.location.href);
+const INDEX = new URL('index.html', ROOT);
+const ASSETS = ['manifest.webmanifest', 'icon.svg', 'diary-media.js'].map(path => new URL(path, ROOT).href);
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const urls = [INDEX.href, ...ASSETS];
+    await cache.addAll(urls.map(url => new Request(url, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name.startsWith('gym-shell-') && name !== CACHE).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+async function loadDiary(request) {
+  const cache = await caches.open(CACHE);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(request, { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) return (await cache.match(INDEX.href)) ?? response;
+    try { await cache.put(INDEX.href, response.clone()); } catch {
+      if (controller.signal.aborted) return (await cache.match(INDEX.href)) ?? Response.error();
+    }
+    return response;
+  } catch {
+    return (await cache.match(INDEX.href)) ?? Response.error();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== ROOT.origin) return;
+  if (event.request.mode === 'navigate' && [ROOT.pathname, INDEX.pathname].includes(url.pathname)) {
+    event.respondWith(loadDiary(event.request));
+  } else if (ASSETS.includes(url.href)) {
+    event.respondWith((async () => (await (await caches.open(CACHE)).match(url.href)) ?? fetch(event.request))());
+  }
+});
