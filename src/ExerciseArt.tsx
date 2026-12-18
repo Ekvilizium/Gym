@@ -15,7 +15,7 @@ function TechniquePhoto({src, name, phase}: {src: string; name: string; phase: n
 
 export default function ExerciseArt({name}: {name: string}) {
   const exercise = lookup(name);
-  if (!exercise) return <p className="muted">Фото для этого упражнения пока нет</p>;
+  if (!exercise?.images.length) return <p className="muted">Фото для этого упражнения пока нет</p>;
   return <><div className="exercisePhotos">{exercise.images.map((path,index) => <TechniquePhoto key={path} src={exerciseMedia(path)} name={name} phase={index+1}/>)}</div>
     <small>Фото: Free Exercise DB · пример техники</small></>;
 }

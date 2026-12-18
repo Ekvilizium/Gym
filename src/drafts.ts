@@ -1,3 +1,4 @@
+import {timerKey} from './rest';
 import { ask } from './diary-dialog.js';
 import { isDiaryDate } from './diary-format.js';
 import { readDiaryRaw, writeDiary } from './diary-store.js';
@@ -17,6 +18,7 @@ export const confirmDraftRemoval = () => ask(
 
 export function clearDraftTimer(key: string) {
   const [date, , day] = key.split('|');
+  try{localStorage.removeItem(timerKey(sessionStorage.getItem('gym-workout-owner')||'',key))}catch{}
   const context = readWorkoutContext();
   if (context.date === date && context.day === day) sessionStorage.removeItem('gym-rest-end');
 }
