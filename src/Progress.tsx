@@ -3,7 +3,7 @@ import {completed,diary,work as working,advice,settings,identity} from './traini
 import {useState} from 'react';
 import ExerciseHistory from './ExerciseHistory';
 import {loadState} from './storage';
-import {volume,suggest,type SetRow} from './engine';
+import {assisted,volume,suggest,type SetRow} from './engine';
 import {Button,Card,Chart,Chip,ProgressBar,Tabs} from './design/components';
 import {Destination,EmptyState,ScreenHeading,formatNumber,shortDate} from './design/screens';
 
@@ -47,6 +47,7 @@ export default function Progress({navigate}: {navigate:(screen:string)=>void}) {
   const byName = new Map<string,{rows:SetRow[];weights:{date:string;value:number}[]}>();
   for (const session of sessions) {
     for (const exercise of session.ex) {
+      if (assisted(exercise.name)) continue;
       const rows = exercise.rows.filter(row=>working(row)&&Number(row.w)>0&&Number(row.r)>0);
       if (!rows.length) continue;
       const name=[...byName.keys()].find(n=>identity(n)===identity(exercise.name))||exercise.name;const series = byName.get(name) ?? {rows:[],weights:[]};

@@ -60,6 +60,7 @@ export type Gym = {
   machines: Record<string, string>;
 };
 export type Training = {
+  custom?: import('./exerciseDatabase').CatalogItem[];
   signal?: boolean;
   mode?: string;
   goal?: number;

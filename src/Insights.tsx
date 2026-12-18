@@ -3,7 +3,7 @@ import { classify } from './exerciseCatalog';
 import { today } from './workout-context';
 import { advice, completed, diary, identity, minutes, shift, work, type Row, type Session } from './training';
 import { Card, Chart } from './design/components';
-import { volume } from './engine';
+import { assisted, volume } from './engine';
 import { modeOf } from './exerciseMode';
 const round = (n: number) => Math.round(n * 10) / 10;
 const avg = (values: number[]) => (values.length ? round(values.reduce((n, v) => n + v, 0) / values.length) : 0);
@@ -225,7 +225,7 @@ export function CoachInsights() {
               {e.name} · {last ? 'последний раз ' + last.date : 'пока нет записей'}
             </p>
           );
-        const scores = recent
+        const scores = (assisted(e.name) ? [] : recent)
           .map(({ x }) =>
             x.rows
               .filter(work)

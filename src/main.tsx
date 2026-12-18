@@ -24,6 +24,7 @@ import { Destination, ScreenHeading } from './design/screens';
 import './legacy.css';
 import './react-motion.css';
 import './design/app.css';
+import {loadPersonalCatalog} from './exerciseDatabase'
 import {Releases,releases} from "./Releases"
 import {goTrain,Resume,Versions} from './Resume'
 import {TrainingSettings} from './Planner'
@@ -58,6 +59,7 @@ class ScreenBoundary extends React.Component<{children: React.ReactNode}, {faile
 
 function App({account}: {account: AccountAccess}) {
   const sync=useSyncExternalStore(account.diary!.subscribe,account.diary!.getStatus);const snapshot = useSyncExternalStore(subscribeDiary, readDiaryRaw);
+  loadPersonalCatalog(snapshot);
   const [screen, setScreen] = useState(() => {
     const previous = localStorage.getItem('gym-react-screen') ?? '';
     if (previous === 'body' || previous === 'more') return 'profile';

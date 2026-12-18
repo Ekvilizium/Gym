@@ -1,3 +1,4 @@
+import { assisted } from './engine';
 import { createPortal } from 'react-dom';
 import { reminder } from './exports';
 import { useState } from 'react';
@@ -304,7 +305,7 @@ export function TodayExtras({ navigate }: { navigate: (s: string) => void }) {
       if (week.includes(s) && work.length) {
         const group = classify(e.name);
         muscle.set(group, (muscle.get(group) || 0) + work.length);
-        if (last && best > last) records.add(e.name);
+        if (!assisted(e.name) && last && best > last) records.add(e.name);
       }
       priorBests.set(identity(e.name), Math.max(best, last));
     }

@@ -22,7 +22,7 @@ import {
   type Move,
   type Prescription,
 } from './training';
-import { volume } from './engine';
+import { assisted, volume } from './engine';
 import {
   Button,
   Card,
@@ -157,6 +157,7 @@ function WorkoutSummary({ p, done }: { p: Props; done: number }) {
   const moved = Math.round(volume({ ex: p.ex, date: '', finished: p.finished }));
   const difference = p.previousVolume === undefined ? undefined : moved - Math.round(p.previousVolume);
   const records = p.ex.flatMap((ex) => {
+    if (assisted(ex.name)) return [];
     const previous = p.bestWeight(ex.name);
     const weight = Math.max(
       0,
@@ -900,7 +901,7 @@ export default function FocusWorkout(p: Props) {
                     ) : (
                       <div className="gym-stepper-grid">
                         <Stepper
-                          label={modeOf(exercise) === 'body' ? 'Доп. вес' : 'Вес'}
+                          label={assisted(exercise.name) ? 'Противовес' : modeOf(exercise) === 'body' ? 'Доп. вес' : 'Вес'}
                           unit="кг"
                           value={weight}
                           onChange={setWeight}

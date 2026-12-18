@@ -9,7 +9,7 @@ const MuscleModel = lazy(() => import('./MuscleModel'));
 import { useState } from 'react';
 import { loadState } from './storage';
 import { classify, muscleInfo } from './exerciseCatalog';
-const groups = ['Грудь', 'Спина', 'Плечи', 'Бицепс', 'Трицепс', 'Пресс', 'Ноги', 'Ягодицы', 'Икры', 'Другие'];
+const groups = ['Грудь', 'Спина', 'Плечи', 'Бицепс', 'Трицепс', 'Пресс', 'Ноги', 'Ягодицы', 'Икры', 'Предплечья', 'Шея', 'Другие'];
 export default function Recovery() {
   const [view, setView] = useState('Факт');
   const [period, setPeriod] = useState(7),
@@ -101,7 +101,7 @@ export default function Recovery() {
         </div>
         <div className="metric">
           <small>Групп с нагрузкой</small>
-          <b>{data.filter((g) => g.name !== 'Другие' && g.sets > 0).length} / 9</b>
+          <b>{data.filter((g) => g.name !== 'Другие' && g.sets > 0).length} / {groups.length-1}</b>
         </div>
       </div>
       <div className="card">

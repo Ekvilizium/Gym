@@ -21,12 +21,13 @@ import ExerciseSelect, { Eye } from './ExerciseSelect';
 import { removeDraft, confirmDraftRemoval } from './drafts';
 import ExerciseHistory from './ExerciseHistory';
 import Calendar from './Calendar';
+import {personalNames} from './exerciseDatabase'
 import { extras, classify } from './exerciseCatalog';
 import ExerciseArt from './ExerciseArt';
 import { useState, useEffect, useMemo } from 'react';
 import { ask } from './diary-dialog.js';
 import { readWorkoutContext, saveWorkoutContext, today } from './workout-context';
-import { suggest, volume } from './engine';
+import { assisted, suggest, volume } from './engine';
 type Row = {
   w: string | number;
   r: string | number;
@@ -184,7 +185,7 @@ export default function Workout({ owner }: { owner: string }) {
   const session = s.sessions[key] || fresh();
   const catalog = [
     ...new Set([
-      ...extras.map((x) => x[0]),
+      ...extras.map((x) => x[0]),...personalNames(),
       ...s.plans.flatMap((p) => p.days.flatMap((d) => d.ex.map((e) => e.name))),
     ]),
   ].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -378,7 +379,7 @@ export default function Workout({ owner }: { owner: string }) {
             : Math.floor(Math.max(0, (session.endedAt ?? Date.now()) - session.startedAt) / 1000)
         }
         previousVolume={previousSession && volume(previousSession)}
-        bestWeight={(name) =>
+        bestWeight={(name) => assisted(name) ? 0 :
           Object.values(s.sessions)
             .filter((item) => item.finished && item.date < date)
             .flatMap((item) => item.ex)
@@ -661,7 +662,7 @@ export default function Workout({ owner }: { owner: string }) {
                         .filter((v) => v.finished && v.date < date)
                         .sort((a, b) => b.date.localeCompare(a.date))
                         .flatMap((v) => v.ex)
-                        .find((v) => v.name === ex.name)?.rows[j];
+                        .find((v) => identity(v.name) === identity(ex.name))?.rows[j];
                       return (
                         <div key={ei}>
                           <small>
