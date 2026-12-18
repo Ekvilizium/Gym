@@ -1,3 +1,5 @@
+import {today} from './workout-context'
+import {identity} from './training'
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
 import {progression} from './progression';
@@ -13,12 +15,12 @@ export default function ExerciseHistory({name,close}:{name:string;close:()=>void
   const [period,setPeriod]=useState(90);
   const [metric,setMetric]=useState<Metric>('weight');
   const state=loadState();
-  const trend=progression(Object.values(state?.sessions??{}),name);
+  const trend=progression(Object.values(state?.sessions??{}).filter(s=>s.date<=today()).map(s=>({...s,ex:s.ex.map(x=>({...x,name:identity(x.name)}))})),identity(name));
   const cutoff=new Date();
   cutoff.setDate(cutoff.getDate()-period+1);
   const minDate=cutoff.toLocaleDateString('sv-SE');
-  const entries=Object.entries(state?.sessions??{}).filter(([,item])=>item.finished&&(!period||item.date>=minDate)).flatMap(([id,item])=>{
-    const rows=item.ex.filter(exercise=>exercise.name===name).flatMap(exercise=>exercise.rows)
+  const entries=Object.entries(state?.sessions??{}).filter(([,item])=>item.finished&&item.date<=today()&&(!period||item.date>=minDate)).flatMap(([id,item])=>{
+    const rows=item.ex.filter(exercise=>identity(exercise.name)===identity(name)).flatMap(exercise=>exercise.rows)
       .filter(row=>row.done&&Number(row.r)>0&&Number.isFinite(Number(row.w))&&Number(row.w)>=0);
     if(!rows.length)return [];
     const work=rows.filter(row=>!row.kind||row.kind==='work');

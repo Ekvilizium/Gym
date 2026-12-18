@@ -24,11 +24,17 @@ import { Destination, ScreenHeading } from './design/screens';
 import './legacy.css';
 import './react-motion.css';
 import './design/app.css';
+import {Releases,releases} from "./Releases"
+import {goTrain,Resume,Versions} from './Resume'
+import {TrainingSettings} from './Planner'
+import './suite.css'
 
 const tabs = [
   {key:'home',label:'Сегодня',icon:'home'},
-  {key:'progress',label:'Прогресс',icon:'history'},
   {key:'plans',label:'Программы',icon:'program'},
+  {key:'workout',label:'В зал',icon:'lift'},
+  {key:'progress',label:'Прогресс',icon:'history'},
+  {key:'profile',label:'Профиль',icon:'user'},
 ] satisfies {key:string;label:string;icon:IconName}[];
 const parents: Record<string,string> = {
   workout:'home', calendar:'progress', recovery:'progress', anatomy:'progress', library:'plans',
@@ -51,13 +57,13 @@ class ScreenBoundary extends React.Component<{children: React.ReactNode}, {faile
 }
 
 function App({account}: {account: AccountAccess}) {
-  const snapshot = useSyncExternalStore(subscribeDiary, readDiaryRaw);
+  const sync=useSyncExternalStore(account.diary!.subscribe,account.diary!.getStatus);const snapshot = useSyncExternalStore(subscribeDiary, readDiaryRaw);
   const [screen, setScreen] = useState(() => {
     const previous = localStorage.getItem('gym-react-screen') ?? '';
     if (previous === 'body' || previous === 'more') return 'profile';
     return Object.hasOwn(parents,previous) || tabs.some(tab=>tab.key===previous) ? previous : 'home';
   });
-  const [workoutParent,setWorkoutParent] = useState('home');
+  const [history,show]=useState(false);const [workoutParent,setWorkoutParent] = useState('home');
   useEffect(() => { localStorage.setItem('gym-react-screen', screen); }, [screen]);
   useEffect(() => { applyAppearance(JSON.parse(snapshot ?? '{}')); }, [snapshot]);
   useLayoutEffect(() => {
@@ -92,19 +98,19 @@ function App({account}: {account: AccountAccess}) {
           : <button className="gym-wordmark" type="button" onClick={() => navigate('home')} aria-label="Gym, сегодня"><span aria-hidden="true"><Icon name="lift"/></span>Gym</button>}
         <div className="gym-app-account">
           <SyncIndicator diary={account.diary} onOpen={() => navigate('profile')}/>
-          <Button className="gym-avatar" onClick={() => navigate('profile')} aria-label="Профиль">{avatar || <Icon name="user"/>}</Button>
+          <Button className="gym-avatar" onClick={() => navigate('profile')} aria-label={screen==="workout"?"Профиль":"Мой аккаунт"}>{avatar || <Icon name="user"/>}</Button>
         </div>
       </div>
     </header>
     <DiaryNotice/>
     <main className="gym-screen">
-      <ScreenBoundary key={screen}>
+      {sync.status!=='synced'&&['progress','coach','recovery'].includes(screen)&&<small>Показана доступная на устройстве история. Для полной статистики дождись синхронизации.</small>}<ScreenBoundary key={screen}>
         <Suspense fallback={<Skeleton label="Загрузка раздела"/>}>
           <div className="gym-screen-content gym-view-in" key={screen}>
             {screen === 'home' && <Home navigate={navigate}/>}
             {screen === 'progress' && <Progress navigate={navigate}/>}
             {screen === 'calendar' && <Calendar open={(date,plan,day) => {selectWorkout(date,day,plan);localStorage.setItem('gym-focus-open','0');navigate('workout');}}/>}
-            {screen === 'workout' && <Workout/>}
+            {screen === 'workout' && <Workout owner={account.id!}/>}
             {screen === 'library' && <Library/>}
             {screen === 'measures' && <Measures/>}
             {screen === 'photos' && <PhotoPreview/>}
@@ -112,13 +118,13 @@ function App({account}: {account: AccountAccess}) {
             {screen === 'plans' && <Plans openLibrary={() => navigate('library')}/>}
             {screen === 'coach' && <Coach/>}
             {screen === 'nutrition' && <LocalScreens screen="nutrition"/>}
-            {screen === 'settings' && <Settings/>}
+            {screen === 'settings' && <><Settings/><TrainingSettings/><Versions/></>}
             {screen === 'backup' && <Backup account={account.diary}/>}
             {screen === 'profile' && <>
               <ScreenHeading title="Профиль"/>
               <div className="gym-destinations">{profileLinks.map(([key,icon,title]) =>
                 <Destination key={key} icon={icon} title={title} onClick={() => navigate(key)}/>)}</div>
-              <LocalScreens screen="profile"/>
+              <Destination icon="history" title="История обновлений" detail={"Gym "+releases[0].version} onClick={()=>show(true)}/><LocalScreens screen="profile"/>
               <AccountPanel account={account}/>
             </>}
           </div>
@@ -126,13 +132,14 @@ function App({account}: {account: AccountAccess}) {
       </ScreenBoundary>
     </main>
     {screen !== 'workout' && <nav className="gym-bottom-nav" aria-label="Навигация">
-      <div className="gym-bottom-inner">
+      <Resume owner={account.id!} go={()=>navigate("workout")}/><div className="gym-bottom-inner">
         {active >= 0 && <span className="gym-bottom-marker" style={{transform:'translateX(' + active*100 + '%)'}} aria-hidden="true"/>}
-        {tabs.map(({key,label,icon},index) => <button key={key} type="button" aria-current={active === index ? 'page' : undefined} onClick={() => navigate(key)}>
+        {tabs.map(({key,label,icon},index) => <button key={key} type="button" aria-current={active === index ? 'page' : undefined} onClick={() => key==="workout"?goTrain(navigate):navigate(key)}>
           <Icon name={icon}/><span>{label}</span>
         </button>)}
       </div>
     </nav>}
+    <Releases owner={account.id!} screen={screen} history={history} close={()=>show(false)}/>
   </div>;
 }
 

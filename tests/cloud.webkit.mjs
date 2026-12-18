@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { devices, webkit } from 'playwright';
+import { devices, chromium, webkit } from 'playwright';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages = process.env.GYM_PAGES_DIR;
@@ -17,6 +17,8 @@ const dist = await mkdtemp(join(parent,prefix));
 const first = '11111111-1111-4111-8111-111111111111';
 const second = '22222222-2222-4222-8222-222222222222';
 const original = 'gym-product-v3-protected';
+let offlineFixture=false;
+const seen = new Map();
 const newWorkout = '2026-12-12|base|d0';
 const records = new Map([[first,{}],[second,{}]]);
 const codes = new Map();
@@ -41,6 +43,7 @@ const mime = {html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css
 const server = createServer(async (request,response) => {
   const url = new URL(request.url,origin);
   const path = url.pathname;
+  if(offlineFixture && path.startsWith('/rest/v1/'))return request.socket.destroy();
   try {
     if (path === '/auth/v1/authorize') {
       assert.equal(url.searchParams.get('provider'),'google');
@@ -72,7 +75,11 @@ const server = createServer(async (request,response) => {
     if (path.startsWith('/auth/v1/') || path.startsWith('/rest/v1/')) {
       const owner = tokens.get(request.headers.authorization?.replace(/^Bearer /i,''));
       if (!owner) return fail(response,401);
-      if (path === '/auth/v1/user') return json(response,owner);
+      if (path === '/auth/v1/user') {
+        if(request.method==='PUT')seen.set(owner.id,(await readJson(request)).data.gym_release);
+        owner.user_metadata={gym_release:seen.get(owner.id)};
+        return json(response,owner)
+      }
       if (path === '/auth/v1/logout') return response.writeHead(204).end();
       const shared = records.get(owner.id);
       if (path === '/rest/v1/rpc/gym_read_account') return json(response,shared);
@@ -133,6 +140,7 @@ let browser;
 async function pageFor(context,account,address=start) {
   await context.addCookies([{name:'fixture-account',value:account,url:origin}]);
   const page = await context.newPage();
+  page.setDefaultTimeout(18000); page.on("pageerror",e=>console.error(e.message));
   await page.clock.setFixedTime(time);
   await page.goto(address);
   return page;
@@ -142,6 +150,13 @@ async function signIn(page,email) {
   await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
   assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
   await accountPanel(page).getByRole('button',{name:'Войти через Google'}).click();
+  const notes=page.getByRole('dialog',{name:'Что нового в Gym'});
+  const id=email.startsWith('one')?first:second;
+  if(!seen.has(id)){
+    await notes.waitFor();await capture(page,'release');
+    await notes.getByRole('button',{name:'Понятно'}).click();
+    await notes.waitFor({state:'hidden'});
+  }
   await profile(page);
   await accountPanel(page).getByText(email,{exact:true}).waitFor({timeout:14000});
   await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor({timeout:14000});
@@ -154,7 +169,7 @@ try {
     env:{...process.env,VITE_GYM_SUPABASE_URL:origin,VITE_GYM_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_browser_fixture'},
     stdio:'inherit',
   });
-  browser = await webkit.launch();
+  browser = process.env.GYM_CHROMIUM ? await chromium.launch({executablePath:process.env.GYM_CHROMIUM}) : await webkit.launch();
   const context = await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},timezoneId:'UTC'});
   const legacy = await readFile(join(root,'tests/fixtures/root-v3.json'),'utf8');
   await context.addInitScript(({key,snapshot}) => {
@@ -175,11 +190,13 @@ try {
     assert.equal(await appleIcon.getAttribute('href'),'./next/assets/gym-apple-touch.png');
     console.log('PASS public root opens the required login screen');
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/sw.js'),null,{timeout:20000});
-    await context.setOffline(true);
+    offlineFixture=true; await context.setOffline(true);
+  if(process.env.GYM_CHROMIUM)await context.route("**/rest/v1/**",route=>route.abort("internetdisconnected"));
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
     assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
-    await context.setOffline(false);
+    offlineFixture=false; await context.setOffline(false);
+  if(process.env.GYM_CHROMIUM)await context.unroute("**/rest/v1/**");
     console.log('PASS an offline revisit to the public root also requires sign-in');
   }
   const localBeforeLogin = await page.evaluate(key => localStorage.getItem(key),original);
@@ -199,7 +216,8 @@ try {
   await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor();
   assert.ok(records.get(first)['2026-12-11|base|d0']);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/Gym/next/sw.js'),null,{timeout:20000});
-  await context.setOffline(true);
+  offlineFixture=true; await context.setOffline(true);
+  if(process.env.GYM_CHROMIUM)await context.route("**/rest/v1/**",route=>route.abort("internetdisconnected"));
   await workout(page);
   await page.getByLabel('Вес',{exact:true}).first().fill('65');
   await page.getByLabel('Повторения',{exact:true}).first().fill('8');
@@ -212,7 +230,8 @@ try {
   await offlineFocus.getByRole('button',{name:'Выйти в список'}).waitFor();
   assert.ok(await page.evaluate(async () => (await document.fonts.load('700 16px Manrope','Подход')).length > 0));
   await offlineFocus.getByRole('button',{name:'Выйти в список'}).click();
-  await context.setOffline(false);
+  offlineFixture=false; await context.setOffline(false);
+  if(process.env.GYM_CHROMIUM)await context.unroute("**/rest/v1/**");
   await profile(page);
   await accountPanel(page).getByText('Сохранено в облаке',{exact:true}).waitFor();
   assert.equal(records.get(first)[newWorkout].value.ex[0].rows[0].done,true);
@@ -257,6 +276,10 @@ try {
   const fresh = await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},timezoneId:'UTC'});
   const newPage = await pageFor(fresh,'a');
   await signIn(newPage,'one@example.test');
+  assert.equal(await newPage.getByRole('dialog',{name:'Что нового в Gym'}).count(),0);
+  await newPage.getByRole('button',{name:/История обновлений/}).click();
+  await newPage.getByRole('button',{name:'Готово',exact:true}).click();
+  console.log('PASS release notes per account, cross-device dismissal and manual history');
   await workout(newPage);
   await newPage.getByRole('button',{name:'Отменить выполнение'}).first().waitFor();
   assert.equal(await newPage.getByLabel('Повторения',{exact:true}).first().inputValue(),'8');
@@ -310,7 +333,7 @@ try {
   console.log('PASS the redesigned workout records a set with buttons and saves a note with reduced motion');
 
   const bottom = nav(newPage);
-  assert.deepEqual(await bottom.getByRole('button').allTextContents(),['Сегодня','Прогресс','Программы']);
+  assert.deepEqual(await bottom.getByRole('button').allTextContents(),['Сегодня','Программы','В зал','Прогресс','Профиль']);
   await bottom.getByRole('button',{name:'Сегодня',exact:true}).click();
   await newPage.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
   await capture(newPage,'01-today');
@@ -422,11 +445,35 @@ try {
   await timed.getByLabel('Фактическое время, сек.').fill('12');
   await timed.getByRole('button',{name:'Записать подход',exact:true}).click();
   await timed.getByRole('heading',{name:'Время отдыха'}).waitFor();
+  const countdown=timed.locator('.gym-rest-clock');
+  const seconds=async()=>Number((await countdown.getAttribute('aria-label')).match(/\d+/)[0]);
+  const initial=await seconds();
+  await newPage.clock.setFixedTime(new Date(+time+15000));
+  await newPage.reload();
+  await timed.getByRole('heading',{name:'Время отдыха'}).waitFor({timeout:8000});
+  assert.equal(await seconds(),initial-15);
+  await newPage.clock.setFixedTime(new Date(+time+1200000));
+  await newPage.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  await timed.getByRole('heading',{name:'Время отдыха'}).waitFor({state:'hidden',timeout:2000});
+  console.log('PASS rest survives reload and expires after suspended clock jump');
   await timed.getByRole('button',{name:'Выйти в список'}).click();
   await profile(newPage);
   await accountPanel(newPage).getByText('Сохранено в облаке',{exact:true}).waitFor();
   assert.equal(records.get(first)['2026-12-12|'+edited.id+'|'+edited.days[0].id].value.ex[0].rows[0].seconds,12);
   console.log('PASS the redesigned timed exercise saves the elapsed seconds');
+  await bottom.getByRole('button',{name:'Сегодня',exact:true}).click();
+  await newPage.getByRole('button',{name:/Выбрать время или свободную/}).click();
+  const separate=newPage.getByRole('dialog',{name:'Новая тренировка'});
+  await separate.waitFor(); await capture(newPage,"separate");
+  await separate.getByLabel('Время',{exact:true}).selectOption('30');
+  await separate.getByRole('button',{name:'Начать отдельную тренировку'}).click();
+  await timed.getByRole('heading',{name:'Жим ногами',exact:true}).waitFor();
+  await timed.getByRole('button',{name:'Действия с упражнением'}).click();
+  await timed.getByRole('button',{name:'Калькулятор блинов'}).click();
+  await timed.getByText('На каждую сторону').waitFor();
+  assert.ok(Object.keys(records.get(first)).some(key=>key.includes('|run-')));
+  assert.equal(records.get(first)[newWorkout].value.finished,true);
+  console.log('PASS independent same-day workout and plate calculator');
 } finally {
   await browser?.close();
   server.closeAllConnections();

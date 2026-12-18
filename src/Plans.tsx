@@ -9,10 +9,12 @@ import {extras} from './exerciseCatalog';
 import {Button,Card,Sheet,Tabs} from './design/components';
 import {Destination,EmptyState,PageAction,ScreenHeading} from './design/screens';
 
-type Exercise={id?:string;name:string;sets:number;reps:string;mode?:Mode;seconds?:number};
-type Day={id:string;name:string;focus:string;ex:Exercise[]};
+import {Options} from './Planner'
+import {weekday,names,identity,type Training,type Plan as TrainingPlan,type Prescription} from './training'
+type Exercise=Prescription & {id?:string;name:string;sets:number;reps:string;mode?:Mode;seconds?:number};
+type Day={weekday?:number;id:string;name:string;focus:string;ex:Exercise[]};
 type Plan={id:string;name:string;days:Day[]};
-type Data={plans:Plan[];active:string;version:number};
+type Data={training?:Training;plans:Plan[];active:string;version:number};
 type Drag={pointer:number;day:string;index:number;start:number;row:HTMLElement;target:number;targetRow?:HTMLElement};
 const read=():Data=>JSON.parse(readDiaryRaw()||'{}');
 const uid=()=>crypto.randomUUID();
@@ -108,7 +110,11 @@ export default function Plans({openLibrary}:{openLibrary:()=>void}) {
     if(commit(next=>{
       const index=next.plans.findIndex(plan=>plan.id===draft.id);
       if(index<0){next.plans.push(draft);next.active=draft.id;}
-      else if(draft.id!=='base')next.plans[index]=draft;
+      else if(draft.id!=='base'){
+ const versions=((next.training??={}).versions??=[])
+ versions.unshift(next.plans[index] as TrainingPlan);versions.splice(12)
+ next.plans[index]={...draft,revision:((next.plans[index] as Plan&{revision?:number}).revision||1)+1} as Plan
+ }
       else throw Error('Protected plan');
     })){
       setNotice('Программа «'+draft.name+'» сохранена.');setDraft(null);
@@ -126,7 +132,7 @@ export default function Plans({openLibrary}:{openLibrary:()=>void}) {
         <summary><strong>{day.name||'День '+(index+1)}</strong><small>{day.ex.length} упр. · {day.ex.reduce((count,exercise)=>count+(exercise.sets||0),0)} подх.</small></summary>
         <details className="plan-day-settings">
           <summary>Настройки дня</summary>
-          <label>Название дня<input value={day.name} onChange={event=>edit(next=>{next.days[index].name=event.target.value;})}/></label>
+          <label>День недели<select value={weekday(day)} onChange={e=>edit(next=>{next.days[index].weekday=+e.target.value})}><option value="-1">Без привязки</option>{names.map((n,i)=><option key={i} value={i}>{n}</option>)}</select></label><label>Название дня<input value={day.name} onChange={event=>edit(next=>{next.days[index].name=event.target.value;})}/></label>
           <label>Акцент тренировки<input value={day.focus} onChange={event=>edit(next=>{next.days[index].focus=event.target.value;})}/></label>
           <Button tone="quiet" className="gym-destructive" onClick={async()=>{if(await ask('Удалить этот день из программы?','Удалить'))edit(next=>next.days.splice(index,1));}}>Удалить день</Button>
         </details>
@@ -144,8 +150,8 @@ export default function Plans({openLibrary}:{openLibrary:()=>void}) {
               <Button icon="settings" aria-label={'Настройки '+exercise.name} aria-expanded={expanded===key} onClick={()=>setExpanded(value=>value===key?'':key)}/>
             </div>
             {expanded===key && <div className="plan-ex-settings">
-              <ExerciseSelect names={names} value={exercise.name} onChange={name=>edit(next=>Object.assign(next.days[index].ex[position],defaults(name)))}/>
-              <label>Тип упражнения<select value={modeOf(exercise)} onChange={event=>edit(next=>{next.days[index].ex[position].mode=event.target.value as Mode;})}>
+              <ExerciseSelect names={names} value={exercise.name} onChange={name=>edit(next=>Object.assign(next.days[index].ex[position],{...defaults(name),movementId:identity(name)}))}/>
+              <Options item={exercise} change={v=>edit(next=>Object.assign(next.days[index].ex[position],v))}/><label>Тип упражнения<select value={modeOf(exercise)} onChange={event=>edit(next=>{next.days[index].ex[position].mode=event.target.value as Mode;})}>
                 {modes.map(([value,label])=><option key={value} value={value}>{label}</option>)}
               </select></label>
               <div className="gym-form-grid">

@@ -7,7 +7,9 @@ export type WorkoutContext = {date: string; day: string; plan?: string; explicit
 
 export function readWorkoutContext(): WorkoutContext {
   try {
-    const value = JSON.parse(sessionStorage.getItem(CONTEXT) ?? 'null');
+    const owner=sessionStorage.getItem('gym-workout-owner');
+    const restored=owner&&localStorage.getItem('gym-react-screen')==='workout'?localStorage.getItem(CONTEXT+':'+owner):null;
+    const value = JSON.parse(sessionStorage.getItem(CONTEXT) ?? restored ?? 'null');
     if (isDiaryDate(value?.date) && typeof value.day === 'string') return value;
   } catch { /* A new entry uses today's date. */ }
   return {date: today(), day: '', explicit: false};
@@ -15,6 +17,8 @@ export function readWorkoutContext(): WorkoutContext {
 
 export function saveWorkoutContext(context: WorkoutContext) {
   sessionStorage.setItem(CONTEXT, JSON.stringify(context));
+  const owner=sessionStorage.getItem('gym-workout-owner');
+  if(owner)try{localStorage.setItem(CONTEXT+':'+owner,JSON.stringify(context))}catch{}
 }
 
 export function selectWorkout(date: string, day: string, plan?: string, explicit = true) {

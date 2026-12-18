@@ -4,7 +4,7 @@ import { hasDiaryShape } from '../diary-format.js';
 const SETTINGS = '@settings';
 const metadata = [
   'active', 'plans', 'rest', 'body', 'measurements', 'profile', 'food', 'water',
-  'nutritionGoals', 'theme', 'accent',
+  'training', 'nutritionGoals', 'theme', 'accent',
 ] as const;
 const workoutKey = /^\d{4}-\d{2}-\d{2}\|[^|]+\|[^|]+$/;
 

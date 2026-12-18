@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { devices, webkit } from 'playwright';
+import { devices, chromium, webkit } from 'playwright';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const react = resolve(process.env.GYM_NEXT_DIR ?? join(directory,'..'));
@@ -36,7 +36,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(done => server.listen(0,'127.0.0.1',done));
 const url = 'http://127.0.0.1:'+server.address().port+'/Gym/';
-const browser = await webkit.launch();
+const browser = process.env.GYM_CHROMIUM ? await chromium.launch({executablePath:process.env.GYM_CHROMIUM}) : await webkit.launch();
 const options = {...devices['iPhone 13'],timezoneId:'UTC',acceptDownloads:true};
 const readRaw = page => page.evaluate(key => localStorage.getItem(key),key);
 const seed = (page,value) => page.addInitScript(({key,value}) => {

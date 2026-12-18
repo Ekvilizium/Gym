@@ -1,3 +1,5 @@
+import {Insights} from './Insights'
+import {completed,diary,work as working,advice,settings,identity} from './training'
 import {useState} from 'react';
 import ExerciseHistory from './ExerciseHistory';
 import {loadState} from './storage';
@@ -37,7 +39,7 @@ export default function Progress({navigate}: {navigate:(screen:string)=>void}) {
   const [period,setPeriod] = useState(30);
   let state;
   try {state=loadState();} catch {return <EmptyState title="Не удалось прочитать историю"><Button onClick={()=>navigate('home')}>Открыть «Сегодня»</Button></EmptyState>;}
-  const all = Object.values(state?.sessions??{}).filter(item=>item.finished).sort((a,b)=>b.date.localeCompare(a.date));
+  const all=completed(diary());const cfg=settings();
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate()-period+1);
   const start = iso(cutoff);
@@ -45,13 +47,13 @@ export default function Progress({navigate}: {navigate:(screen:string)=>void}) {
   const byName = new Map<string,{rows:SetRow[];weights:{date:string;value:number}[]}>();
   for (const session of sessions) {
     for (const exercise of session.ex) {
-      const rows = exercise.rows.filter(row=>row.done&&Number(row.w)>0&&Number(row.r)>0);
+      const rows = exercise.rows.filter(row=>working(row)&&Number(row.w)>0&&Number(row.r)>0);
       if (!rows.length) continue;
-      const series = byName.get(exercise.name) ?? {rows:[],weights:[]};
+      const name=[...byName.keys()].find(n=>identity(n)===identity(exercise.name))||exercise.name;const series = byName.get(name) ?? {rows:[],weights:[]};
       series.rows.push(...rows);
       const work = rows.filter(row=>!row.kind||row.kind==='work');
       if (work.length) series.weights.push({date:session.date,value:Math.max(...work.map(row=>Number(row.w)))});
-      byName.set(exercise.name,series);
+      byName.set(name,series);
     }
   }
   const selectedName = byName.has(exerciseName) ? exerciseName : byName.keys().next().value ?? '';
@@ -89,6 +91,7 @@ export default function Progress({navigate}: {navigate:(screen:string)=>void}) {
         <ProgressBar value={volume(item)} max={peakVolume} label={'Тоннаж '+shortDate(item.date)}/>
       </div>)}
     </details></Card>}
+    <Insights/>
     <Heatmap dates={all.map(item=>item.date)}/>
     <Destination icon="calendar" title="Календарь тренировок" onClick={()=>navigate('calendar')}/>
     <Destination icon="lift" title="Нагрузка по мышцам" detail="Объём и 3D-карта" onClick={()=>navigate('recovery')}/>
@@ -103,8 +106,8 @@ export default function Progress({navigate}: {navigate:(screen:string)=>void}) {
       </div>
       <small>Оценка 1ПМ рассчитана по формуле Эпли для подходов до 10 повторений.</small>
     </section>}
-    {latest.size>0 && <section><h2>Рекомендации нагрузки</h2>{[...latest].map(([name,exercise])=>{
-      const next=suggest(exercise,/гантел|молотк/i.test(name)?1:2.5);
+    {cfg.auto!==false&&latest.size>0 && <section><h2>Рекомендации нагрузки</h2>{[...latest].map(([name,exercise])=>{
+      const next=advice(exercise,cfg);
       return <Card key={name}><h3>{name}</h3><p>{next ? next.weight+' кг · '+(next.increase?'Можно попробовать прибавить':'Сохрани вес') : 'Недостаточно данных'}</p></Card>;
     })}</section>}
     {historyName && <ExerciseHistory name={historyName} close={()=>setHistoryName('')}/>}
