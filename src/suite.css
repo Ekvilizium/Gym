@@ -1,0 +1,118 @@
+.gym-bottom-inner {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.gym-bottom-marker {
+  width: 20%;
+}
+#root .gym-app .gym-bottom-inner button > span {
+  font-size: clamp(9px, 2.7vw, 12px);
+}
+#root .gym-app .gym-bottom-inner button:nth-of-type(3) {
+  color: var(--gym-accent);
+}
+#root .gym-app .resume {
+  display: block;
+  margin: auto;
+  width: min(100%, 640px);
+  background: var(--gym-raised);
+  color: var(--gym-accent);
+  height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 14px 14px 0 0;
+}
+.gym-app:has(.resume) .gym-screen-content {
+  padding-bottom: 56px;
+}
+.suite {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+details.suite {
+  display: block;
+}
+.suite summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 700;
+}
+.suite details,
+.suite .line {
+  border-top: 1px solid var(--gym-line);
+}
+.suite .line {
+  padding: 10px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.suite small,
+.hint {
+  color: var(--gym-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.suite label {
+  display: block;
+  margin: 6px 0;
+  font-size: 14px;
+}
+.suite :is(select, textarea, input:not([type='checkbox'])) {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  font-size: 16px;
+  border-radius: 12px;
+  background: var(--gym-raised);
+  border: 1px solid var(--gym-line);
+  color: var(--gym-text);
+  min-height: 46px;
+  padding: 9px;
+  margin: 4px 0;
+}
+.suite input[type='checkbox'] {
+  accent-color: var(--gym-accent);
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+.twins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+}
+.twins > * {
+  min-width: 0;
+}
+.calendar-dot.planned {
+  background: var(--gym-accent);
+}
+.hint:empty {
+  display: none;
+}
+.gym-app:has(.resume) .gym-page-action {
+  bottom: calc(118px + env(safe-area-inset-bottom));
+}
+.release-version {
+  color: var(--gym-accent);
+  letter-spacing: 1.5px;
+  font-size: 13px;
+}
+.suite section p {
+  line-height: 1.5;
+  margin: 8px 0 16px;
+  color: var(--gym-text);
+}
+#root .gym-app:has(.gym-sheet-layer) nav.gym-bottom-nav {
+  visibility: hidden;
+}
+.suite progress {
+  accent-color: var(--gym-accent);
+  max-width: 45%;
+  height: 10px;
+  align-self: center;
+}

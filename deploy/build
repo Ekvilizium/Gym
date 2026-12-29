@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npm test
+npm run build
+mkdir -p site/next/models
+cp -r manifest.webmanifest icon.svg exercise-media site/
+cp -r dist/{assets,ui} site/next/
+cp dist/next.html site/next/index.html
+sed -e 's|\./assets/gym\.webmanifest|./manifest.webmanifest|g' -e 's|\./assets/|./next/assets/|g' dist/next.html > site/index.html
+cp preview-sw.js site/sw.js
+cp preview-sw.js site/next/sw.js
+test "$(git hash-object models/ecorche.meshopt.glb)" = 72b73aaac9951876e889736128800dbf7674758a
+cp models/{ecorche.meshopt.glb,ATTRIBUTION.md} site/next/models/

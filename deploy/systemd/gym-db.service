@@ -1,0 +1,10 @@
+[Unit]
+Description=Gym PostgreSQL
+[Service]
+Type=notify
+Environment=LD_LIBRARY_PATH=%h/gym-host/db/usr/lib/x86_64-linux-gnu
+ExecStart=%h/gym-host/db/usr/lib/postgresql/16/bin/postgres -D %h/gym-host/db/data
+KillSignal=SIGINT
+Restart=on-failure
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Gym HTTPS
+[Service]
+WorkingDirectory=%h/gym-host
+ExecStart=%h/gym-host/bin/caddy run --config %h/gym-host/Caddyfile
+Restart=on-failure
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target
