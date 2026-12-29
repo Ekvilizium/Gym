@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+umask 077
+source "$HOME/gym-host/db/env"
+cd "$HOME/gym-host/backups"
+file=gym-$(date +%F-%H%M%S).dump
+pg_dump -Fc -f "$file.tmp" gym
+pg_restore --list "$file.tmp" >/dev/null
+mv "$file.tmp" "$file"
+find . -name 'gym-*.dump' -type f -mtime +14 -delete

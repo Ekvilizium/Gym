@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from 'react';
+import { request } from './client';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { downloadDiary, exportLocalDiary } from '../Backup';
 import { defaultPlan } from '../bootstrap';
 import { ask } from '../diary-dialog.js';
@@ -13,7 +14,7 @@ const inactive: SyncState = {status:'pending',pending:0};
 const subscribeInactive = () => () => {};
 const inactiveState = () => inactive;
 const statusText = {
-  synced: 'Сохранено в облаке',
+  synced: 'Сохранено на сервере',
   saving: 'Сохраняется на устройстве…',
   syncing: 'Синхронизация…',
   pending: 'Ждёт синхронизации',
@@ -30,6 +31,7 @@ export function SyncIndicator({diary, onOpen}: {diary: AccountAccess['diary']; o
 }
 
 export default function AccountPanel({account, signInPage = false}: {account: AccountAccess; signInPage?: boolean}) {
+
   const diary = account.diary;
   const state = useSyncExternalStore(diary?.subscribe ?? subscribeInactive,diary?.getStatus ?? inactiveState);
   const [busy,setBusy] = useState(false);
@@ -46,13 +48,13 @@ export default function AccountPanel({account, signInPage = false}: {account: Ac
   }
   async function importLocal() {
     if (!diary || !local || !await ask(
-      'Добавить тренировки и программы локального дневника в этот Google-аккаунт? Существующие записи сохранятся. Фото останутся в локальном дневнике.',
+      'Добавить тренировки и программы локального дневника в этот аккаунт Gym? Существующие записи сохранятся. Фото останутся в локальном дневнике.',
       'Перенести',
     )) return;
     setBusy(true);
     try {
       const saved = await diary.importLocal(local);
-      setMessage(saved ? 'Перенос готов. Новые записи появятся в облаке после синхронизации.' : 'Перенос прерван. Локальная копия сохранена.');
+      setMessage(saved ? 'Перенос готов. Новые записи появятся на сервере после синхронизации.' : 'Перенос прерван. Локальная копия сохранена.');
     } catch {
       setMessage('Перенос прерван. Локальная копия сохранена.');
     } finally {
@@ -83,10 +85,9 @@ export default function AccountPanel({account, signInPage = false}: {account: Ac
     {!signInPage && <h2>Облачный дневник</h2>}
     {account.error && <p role="alert">{account.error}</p>}
     {!account.signedIn
-      ? <><p>Войди через Google, чтобы открыть дневник тренировок.</p>
-        <Button className="gym-full-button" tone="primary" onClick={() => void account.signIn()}>Войти через Google</Button></>
+      ? <GoogleSignIn account={account}/>
       : <>
-        <p>{account.email ?? 'Google-аккаунт'}</p>
+        <p>{account.email ?? 'аккаунт Gym'}</p>
         {diary && <>
           <p role="status">{statusText[state.status]}{state.pending ? ' · изменений: ' + state.pending : ''}</p>
           {state.status === 'offline' && <p className="muted">Доступны недавние тренировки и правки на этом устройстве.</p>}
@@ -105,4 +106,43 @@ export default function AccountPanel({account, signInPage = false}: {account: Ac
       </>}
     {message && <p role="status">{message}</p>}
   </section>;
+}
+
+type GoogleId = {
+  initialize(options:{client_id:string,nonce:string,callback:(response:{credential:string})=>void}):void;
+  renderButton(parent:HTMLElement,options:object):void;
+};
+function GoogleSignIn({account}:{account:AccountAccess}){
+  const target=useRef<HTMLDivElement>(null);
+  const [status,setStatus]=useState('Подключаем Google…');
+  const signIn=useRef(account.signIn);
+  signIn.current=account.signIn;
+  useEffect(()=>{
+    let active=true;
+    const script=document.createElement('script');
+    const googleId=()=> (window as Window & {google?:{accounts:{id:GoogleId}}}).google?.accounts.id;
+    async function load(){
+      const {clientId,nonce}=await request('config');
+      if(!active)return;
+      if(!clientId){setStatus('Вход через Google пока не настроен.');return}
+      if(!googleId())await new Promise<void>((resolve,reject)=>{
+        script.src='https://accounts.google.com/gsi/client';
+        script.onload=()=>resolve();
+        script.onerror=reject;
+        document.head.append(script);
+      });
+      if(!active||!target.current)return;
+      const id=googleId();
+      if(!id)throw new Error();
+      id.initialize({client_id:clientId,nonce,callback:({credential})=>{
+        if(active)void signIn.current(credential);
+      }});
+      id.renderButton(target.current,{type:'standard',theme:'filled_black',size:'large',shape:'pill',locale:'ru'});
+      setStatus('');
+    }
+    void load().catch(()=>{if(active)setStatus('Не удалось загрузить Google. Проверь соединение и обнови страницу.')});
+    return ()=>{active=false;script.remove()};
+  },[]);
+  return <><p>Войди через Google, чтобы открыть дневник тренировок.</p>
+    <div ref={target}/>{status&&<p role="status">{status}</p>}</>;
 }

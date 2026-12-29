@@ -1,0 +1,11 @@
+create role anon;
+create role authenticated;
+create role gymapi login in role authenticated;
+create schema auth;
+create table auth.users(id uuid primary key default gen_random_uuid(), google_sub text unique not null, email text not null, release int not null default 0, created_at timestamptz not null default now());
+create table auth.sessions(token text primary key, owner uuid references auth.users on delete cascade, expires timestamptz not null default now()+interval '30 days');
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('gym.owner',true),'')::uuid $$;
+grant usage on schema auth to authenticated;
+grant select,insert,update(release,email) on auth.users to gymapi;
+grant select,insert,delete on auth.sessions to gymapi;
+alter role gymapi set statement_timeout='10s';

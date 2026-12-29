@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npm test
+npm run build
+mkdir -p site/next/models
+cp -r manifest.webmanifest icon.svg exercise-media site/
+cp -r dist/{assets,ui} site/next/
+cp dist/next.html site/next/index.html
+sed -e 's|\./assets/gym\.webmanifest|./manifest.webmanifest|g' -e 's|\./assets/|./next/assets/|g' dist/next.html > site/index.html
+cp preview-sw.js site/sw.js
+cp preview-sw.js site/next/sw.js
+curl --fail --location --retry 3 'https://raw.githubusercontent.com/Charleeh/ecorche/320805e06aee51e2e6f6b22533eb2a59d43f2d4d/model/ecorche.meshopt.glb' -o site/next/models/ecorche.meshopt.glb
+test "$(git hash-object site/next/models/ecorche.meshopt.glb)" = 72b73aaac9951876e889736128800dbf7674758a
+curl --fail --location --retry 3 'https://raw.githubusercontent.com/Charleeh/ecorche/320805e06aee51e2e6f6b22533eb2a59d43f2d4d/ATTRIBUTION.md' -o site/next/models/ATTRIBUTION.md
+printf '%s\n' 'CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/' >> site/next/models/ATTRIBUTION.md

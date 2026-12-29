@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { cloudAuth } from './cloud/client';
+import { request } from './cloud/client';
 import { Button, Sheet } from './design/components';
 import { diary } from './training';
 import { readDeadline, timerKey } from './rest';
@@ -47,7 +47,7 @@ export function Releases({
   useEffect(() => {
     let live = true;
     async function sync() {
-      if (!cloudAuth) return;
+
       let local = 0;
       try {
         local = Number(localStorage.getItem(key)) || 0;
@@ -55,15 +55,15 @@ export function Releases({
       if (local >= build) set(local);
       if (!navigator.onLine) return;
       try {
-        const { data, error } = await cloudAuth.auth.getUser();
-        if (!live || error || data.user?.id !== owner) return;
-        const remote = Number(data.user.user_metadata?.gym_release) || 0;
+        const data = await request('me');
+        if (!live || data.user?.id !== owner) return;
+        const remote = Number(data.user.release) || 0;
         const latest = Math.max(remote, local);
         set(latest);
         try {
           localStorage.setItem(key, String(latest));
         } catch {}
-        if (local > remote) await cloudAuth.auth.updateUser({ data: { gym_release: local } });
+        if (local > remote) await request('release',{account:owner,release:local});
       } catch {
         /* Retry on the next connection. */
       }
@@ -91,7 +91,7 @@ export function Releases({
     try {
       localStorage.setItem(key, String(build));
     } catch {}
-    void cloudAuth?.auth.updateUser({ data: { gym_release: build } }).catch(() => {});
+    void request('release',{account:owner,release:build}).catch(() => {});
   }
   return (
     <Sheet title={history ? 'История обновлений' : 'Что нового в Gym'} onClose={dismiss}>

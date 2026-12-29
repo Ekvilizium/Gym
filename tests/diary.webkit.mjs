@@ -17,6 +17,10 @@ const types = {
 };
 const server = createServer(async (request, response) => {
   const path = new URL(request.url,'http://localhost').pathname;
+  if (path === '/api/me' || path === '/api/config') {
+    response.setHeader('Content-Type','application/json');
+    return response.end(JSON.stringify(path === '/api/me' ? {user:null} : {configured:false}));
+  }
   let file;
   if (path === '/Gym/next/') file = join(react,'dist/next.html');
   else if (path === '/Gym/next/sw.js') file = join(react,'preview-sw.js');
@@ -54,7 +58,7 @@ try {
     await seed(page,previous);
     await page.goto(url+'next/');
     await page.getByRole('heading',{name:'Вход в Gym',exact:true}).waitFor();
-    await page.getByText('Вход в дневник временно недоступен.').waitFor();
+    await page.getByText('Вход через Google пока не настроен.').waitFor();
     assert.equal(await page.getByLabel('Навигация',{exact:true}).count(),0);
     assert.equal(await readRaw(page),previous);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller),null,{timeout:20000});

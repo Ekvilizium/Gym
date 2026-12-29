@@ -3,3 +3,14 @@
 /.env
 /.env.*
 !/.env.example
+
+**/node_modules/
+*.env
+*.dump
+*.pem
+*.key
+*.crt
+*.log
+/backups/
+/site/
+/deploy/db/data/

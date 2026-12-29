@@ -1,0 +1,7 @@
+[Unit]
+Description=Gym database backup
+Requires=gym-db.service
+After=gym-db.service
+[Service]
+Type=oneshot
+ExecStart=%h/gym-host/db/backup

@@ -1,0 +1,3 @@
+export LD_LIBRARY_PATH=$HOME/gym-host/db/usr/lib/x86_64-linux-gnu
+export PATH=$HOME/gym-host/db/usr/lib/postgresql/16/bin:$HOME/gym-host/node-v22.24.0-linux-x64/bin:$PATH
+export PGHOST=$HOME/gym-host/db PGDATABASE=gym
