@@ -3,6 +3,7 @@
 # (кроме TLS и HSTS). Нужен для замеров Lighthouse и дымовой проверки на настоящем стеке. Наружу не публикуется.
 # Использование: stage-web.sh start <каталог сборки> | stop
 set -euo pipefail
+source "$HOME/gym-host/db/env"
 src=$(cd "$(dirname "$0")/.." && pwd)
 dir=$HOME/Gym-Next-stage
 case "${1:-}" in

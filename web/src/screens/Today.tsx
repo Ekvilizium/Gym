@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useState, useRef} from 'react'
 import {askStart, onStart, takeStart} from '../data/intent'
-import {SyncBadge} from '../App'
+import {SyncBadge} from '../Shell'
 import {activePlan, deleteWorkout, editWorkout, startWorkout} from '../data/actions'
 import {useApp, useList, usePlans, usePref, useRecord, useWorkouts} from '../data/hooks'
 import {stopRest} from '../data/rest'

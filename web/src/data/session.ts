@@ -1,9 +1,9 @@
 // Сеанс пользователя: кто вошёл, его локальная база и синхронизация.
 // Приложение открывается с устройства сразу, не дожидаясь сервера: последний вошедший
 // пользователь запоминается, а проверка сессии идёт в фоне. Так тренировка доступна без сети.
-import {adoptLegacy} from './migrate'
 import {plural, toast} from '../ui/kit'
-import {setPersonal} from '../domain/exerciseDatabase'
+// Каталог упражнений и перенос старого дневника подгружаются отдельно: экрану входа они не нужны.
+const exercises = () => import('../domain/exerciseDatabase')
 import {api, type User} from './api'
 import {deleteDb} from './db'
 import {Store} from './store'
@@ -27,7 +27,8 @@ function remembered(): User | undefined {
   } catch { return undefined }
 }
 
-function wire(store: Store) {
+async function wire(store: Store) {
+  const {setPersonal} = await exercises()
   const refresh = () => setPersonal(store.list('exercise').map(({id, data}) => ({id, ...data})))
   refresh()
   let seen = store.list('exercise')
@@ -44,14 +45,14 @@ async function open(user: User, verified: boolean) {
   }
   state.sync?.stop(); state.store?.close()
   const store = await Store.open(user.id)
-  wire(store)
+  await wire(store)
   const sync = new Sync(store, api)
   let adopted = false
   sync.subscribe(() => {
     // После первой успешной сверки с сервером переносим дневник версии 29, если он есть.
     if (!adopted && sync.getStatus().state === 'synced') {
       adopted = true
-      void adoptLegacy(store, user.id).then(count => { if (count) toast(`Перенесено из прежней версии: ${count} ${plural(count, 'тренировка', 'тренировки', 'тренировок')}`) }).catch(() => {})
+      void import('./migrate').then(module => module.adoptLegacy(store, user.id)).then(count => { if (count) toast(`Перенесено из прежней версии: ${count} ${plural(count, 'тренировка', 'тренировки', 'тренировок')}`) }).catch(() => {})
     }
     // Сервер сообщил, что сессия закончилась: дневник остаётся на устройстве, но нужен повторный вход.
     if (sync.getStatus().state === 'expired' && state.verified) set({...state, verified: false})
@@ -110,6 +111,6 @@ export async function signOut({wipe = false} = {}) {
     await deleteDb(account)
     try { localStorage.removeItem('gym4:wal:' + account) } catch { /* не критично */ }
   }
-  setPersonal([])
+  ;(await exercises()).setPersonal([])
   set({phase: 'guest', verified: false})
 }

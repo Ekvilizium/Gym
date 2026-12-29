@@ -2,7 +2,7 @@
 // Поддерживаются: полный архив `gym-full-v1`, «голый» дневник версии 3, архив фото `gym-photos-v1`
 // и плоский формат версии 2. Проверка строгая: чужой или повреждённый файл не должен частично
 // попасть в дневник.
-import {identity} from './exerciseDatabase'
+import {identity, normalize} from './exerciseDatabase'
 import type {Body, CustomExercise, DataOf, DayLog, Food, Gym, Kind, Plan, PlanItem, Prefs, SetEntry, Workout, WorkoutItem} from './types'
 
 type Obj = Record<string, any>
@@ -103,6 +103,24 @@ function planFromV3(raw: Obj, path: string): Plan {
   })
 }
 
+/**
+ * Свои упражнения из старого дневника. Разбор старого формата определяет упражнение по названию через каталог
+ * устройства, а своих упражнений из файла там ещё нет — подходы получали временный идентификатор и теряли связь
+ * с упражнением, а повторный импорт того же файла видел «отличающиеся» записи. Поэтому подходы и пункты программ
+ * с названием своего упражнения из файла получают его идентификатор — одинаково при импорте файла, повторном импорте и при переносе дневника с сервера.
+ */
+function linkCustomExercises(records: Draft[]): Draft[] {
+  const own = new Map<string, string>()
+  for (const record of records) if (record.kind === 'exercise') own.set(normalize((record.data as {name: string}).name), record.id)
+  if (!own.size) return records
+  const link = (item: {name: string; exerciseId: string}) => { const id = own.get(normalize(item.name)); if (id) item.exerciseId = id }
+  for (const record of records) {
+    if (record.kind === 'workout') (record as Draft<'workout'>).data.items.forEach(link)
+    if (record.kind === 'plan') (record as Draft<'plan'>).data.days.forEach(day => day.items.forEach(link))
+  }
+  return records
+}
+
 /** Раскладывает дневник версии 3 на записи формата 4. Ничего не теряет молча: всё, что есть в файле, получает запись. */
 export function fromV3(state: unknown): Imported {
   if (!obj(state) || state.version !== 3 || !safe(state)) return fail('version')
@@ -182,7 +200,7 @@ export function fromV3(state: unknown): Imported {
     .map((p: Obj, i: number) => ({id: str(p.id, 64) || 'photo-' + i, date: p.date, data: p.data}))
   const counts: Record<string, number> = {}
   for (const record of records) counts[record.kind] = (counts[record.kind] || 0) + 1
-  return {records, photos, activePlan, counts}
+  return {records: linkCustomExercises(records), photos, activePlan, counts}
 }
 
 /** Формат версии 2: плоские ключи «дата|номер дня» → «упражнение-подход-(w|r|done)». */

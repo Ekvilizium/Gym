@@ -1,6 +1,5 @@
 // Резервные копии формата 4: сборка файла, строгая проверка при чтении, сравнение с дневником
 // на устройстве и план импорта. Чистая логика — без хранилища и браузера.
-import {normalize} from './exerciseDatabase'
 import {isDate, parseBackup, type Draft, type LegacyPhoto} from './legacy'
 import type {Kind} from './types'
 
@@ -191,24 +190,6 @@ export function parseV4(data: unknown): Parsed {
   }
 }
 
-/**
- * Свои упражнения из старой копии. Разбор старого формата определяет упражнение по названию через каталог
- * устройства, а своих упражнений из файла там ещё нет — подходы получали временный идентификатор и теряли связь
- * с упражнением, а повторный импорт того же файла видел «отличающиеся» записи. Здесь подходы и пункты программ
- * с названием своего упражнения из файла получают его идентификатор — одинаково при первом и повторном импорте.
- */
-function linkCustomExercises(records: Draft[]): Draft[] {
-  const own = new Map<string, string>()
-  for (const record of records) if (record.kind === 'exercise') own.set(normalize((record.data as {name: string}).name), record.id)
-  if (!own.size) return records
-  const link = (item: {name: string; exerciseId: string}) => { const id = own.get(normalize(item.name)); if (id) item.exerciseId = id }
-  for (const record of records) {
-    if (record.kind === 'workout') (record as Draft<'workout'>).data.items.forEach(link)
-    if (record.kind === 'plan') (record as Draft<'plan'>).data.days.forEach(day => day.items.forEach(link))
-  }
-  return records
-}
-
 /** Читает текст файла копии любого поддерживаемого формата: Gym Next и все прежние. */
 export function readBackup(source: string): Parsed {
   if (source.length > MAX_LENGTH) throw new Error('Файл слишком большой. Попробуй копию без фотографий.')
@@ -217,7 +198,7 @@ export function readBackup(source: string): Parsed {
   if (obj(data) && data.format === FORMAT) return parseV4(data)
   try {
     const legacy = parseBackup(source)
-    return {format: legacy.format, records: linkCustomExercises(legacy.records), media: [], legacyPhotos: legacy.photos}
+    return {format: legacy.format, records: legacy.records, media: [], legacyPhotos: legacy.photos}
   } catch (error) {
     if (error instanceof Error && error.message === FORMAT) return parseV4(data)
     if (error instanceof Error && error.message.startsWith('Некорректное поле')) throw new Error('Файл копии повреждён. ' + error.message + '. Ничего не импортировано.')
