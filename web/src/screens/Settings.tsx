@@ -173,20 +173,14 @@ export default function Settings() {
 
         <section className="section" aria-label="Тренировка">
           <div className="section-head"><h2 className="h2">Тренировка</h2></div>
-          <div className="settings-grid">
-            <NumberField label="Отдых между подходами" unit="с" decimal={false} value={rest} onChange={value => train({rest: clamp(Math.round(value || 90), 10, 300)})}/>
-            <div className="field"><span>Тренировок в неделю</span>
-              <div className="settings-stepper" role="group" aria-label="Цель тренировок за 7 дней">
-                <button className="icon-btn solid" aria-label="Меньше" disabled={goal <= 1} onClick={() => train({goal: goal - 1})}><Icon name="minus"/></button>
-                <b className="num" aria-live="polite">{goal}</b>
-                <button className="icon-btn solid" aria-label="Больше" disabled={goal >= 14} onClick={() => train({goal: goal + 1})}><Icon name="plus"/></button>
-              </div></div>
-          </div>
+          <NumberField label="Отдых между подходами" unit="с" decimal={false} value={rest} onChange={value => train({rest: clamp(Math.round(value || 90), 10, 300)})}/>
           <div className="chips wrap mt2" role="group" aria-label="Быстрый выбор отдыха">
             {REST_PRESETS.map(seconds => <button key={seconds} className="chip" aria-pressed={rest === seconds} onClick={() => train({rest: seconds})}>{seconds} с</button>)}
           </div>
           <p className="caption mt2">От 10 до 300 секунд. Для отдельного упражнения отдых можно задать в программе.</p>
           <div className="list mt4">
+            {/* Цель недели — отдельной строкой: чипы быстрого выбора выше относятся только к отдыху */}
+            <Row title="Тренировок в неделю" sub="Цель для кольца на «Сегодня»" right={<div className="settings-stepper" role="group" aria-label="Цель тренировок за 7 дней"><button className="icon-btn solid" aria-label="Меньше" disabled={goal <= 1} onClick={() => train({goal: goal - 1})}><Icon name="minus"/></button><b className="num" aria-live="polite">{goal}</b><button className="icon-btn solid" aria-label="Больше" disabled={goal >= 14} onClick={() => train({goal: goal + 1})}><Icon name="plus"/></button></div>}/>
             <Row title="Сигнал в конце отдыха" sub="Звук и вибрация, когда пора к следующему подходу" right={<Switch label="Сигнал в конце отдыха" checked={training.signal !== false} onChange={signal => train({signal})}/>}/>
             <PushRow/>
             <Row title="Не гасить экран" sub="Во время тренировки экран остаётся включённым" right={<Switch label="Не гасить экран во время тренировки" checked={training.keepAwake !== false} onChange={keepAwake => train({keepAwake})}/>}/>

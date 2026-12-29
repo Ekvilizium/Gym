@@ -32,7 +32,7 @@ for (const [width, height] of sizes) for (const theme of (process.env.THEMES || 
       if (only && !only.includes(name)) continue
       await page.evaluate(target => { location.hash = target }, path)
       await page.waitForTimeout(name === 'muscles' ? 2500 : 700)
-      await page.screenshot({path: `${out}/${name}-${tag}.png`, fullPage: false})
+      await page.screenshot({path: `${out}/${name}-${tag}.png`, fullPage: !!process.env.FULL})
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       if (overflow > 1) problems.push(`${name}: горизонтальная прокрутка ${overflow}px`)
       if (await page.getByText('Что-то сломалось').count()) problems.push(`${name}: экран упал`)

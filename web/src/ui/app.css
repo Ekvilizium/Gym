@@ -151,9 +151,10 @@ button.item:active,a.item:active{background:var(--well)}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--s3);border-radius:var(--r-full);background:var(--well);color:var(--ink-2);
   font-size:var(--t-small);font-weight:500;white-space:nowrap;transition:background var(--t-press),color var(--t-press)}
 .chip[aria-pressed="true"],.chip.on{background:var(--ink);color:var(--bg)}
-.chips{display:flex;gap:var(--s2);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--s4));padding:2px var(--s4)}
+/* Только боковые отступы: сокращённая запись margin обнуляла бы верхний (.mt2/.mt4), и чипы прилипали бы к полю над ними */
+.chips{display:flex;gap:var(--s2);overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*var(--s4));padding:2px var(--s4)}
 .chips::-webkit-scrollbar{display:none}
-.chips.wrap{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin-inline:0;padding:0}
 .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--r-chip);background:var(--well);color:var(--ink-2);font-size:var(--t-caption);font-weight:600;white-space:nowrap}
 .tag.gold{background:var(--gold-soft);color:var(--gold)} .tag.good{background:var(--good-soft);color:var(--good)}
 .tag.bad{background:var(--bad-soft);color:var(--bad)} .tag.action{background:var(--action-soft);color:var(--action)}
