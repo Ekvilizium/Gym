@@ -393,3 +393,25 @@ button.item:active,a.item:active{background:var(--well)}
 @media (min-width:900px){ .page-head .sync{display:none} }
 /* Переключатель с большим числом вариантов прокручивается внутри себя, а не обрезается */
 .seg{max-width:100%;overflow-x:auto;scrollbar-width:none} .seg::-webkit-scrollbar{display:none}
+
+/* Режим подхода: содержимое не сжимается — если не помещается, прокручивается */
+.live-body>*{flex-shrink:0}
+.live .toasts{top:calc(var(--safe-t) + 4px)}
+/* Низкие экраны (iPhone SE, альбомная ориентация, открыт таймер): убираем второстепенное, чтобы вес, повторы
+   и кнопки шага оставались на экране без прокрутки */
+@media (max-height:700px){
+  .live-body{padding-top:var(--s2);padding-bottom:var(--s2)}
+  .live-screen .barbell-box{display:none}
+  .live-title h1{font-size:24px}
+  .dials{padding-top:var(--s2);gap:var(--s2)}
+  .dial{padding:var(--s2)}
+  .dial-value{min-height:58px;font-size:56px}
+  .dial-steps button{height:50px}
+  .live-foot{padding-top:var(--s2);padding-bottom:calc(var(--s3) + var(--safe-b))}
+  .rest{margin-bottom:var(--s2);padding:6px 6px 6px 12px}
+  .rest .num{font-size:30px;min-width:66px}
+  .live-foot .btn.lg{min-height:56px}
+}
+/* Узкие экраны: подписи навигации не слипаются */
+@media (max-width:359px){ .nav-item{font-size:11px;letter-spacing:-.01em} .nav-inner{grid-template-columns:1fr 1fr 64px 1fr 1fr} }
+@media (max-width:359px){ .rest small{display:none} }

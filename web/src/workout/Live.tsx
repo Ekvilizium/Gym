@@ -282,7 +282,7 @@ export default function Live() {
       {item.note && <p className="well small mt4 wrap"><Icon name="note" size={16} style={{display: 'inline', verticalAlign: '-3px', marginRight: 6}}/>{item.note}</p>}
       {gym.machines[item.exerciseId] && <p className="well small mt2 wrap"><Icon name="settings" size={16} style={{display: 'inline', verticalAlign: '-3px', marginRight: 6}}/>{gym.machines[item.exerciseId]}</p>}
 
-      {load && <button className="mt4" onClick={() => setSheet('plates')} aria-label="Раскладка блинов">
+      {load && <button className="mt4 barbell-box" onClick={() => setSheet('plates')} aria-label="Раскладка блинов">
         <Barbell plates={load.plates} rest={load.rest}/>
         <div className="caption center">{load.plates.length ? `на сторону: ${load.plates.map(p => fmt(p)).join(' + ')}` : 'пустой гриф'}{!load.possible ? ` · не хватает ${fmt(load.rest)} кг` : ''}</div>
       </button>}

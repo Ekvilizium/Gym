@@ -2,7 +2,7 @@ import {test as base, expect, type BrowserContext, type Page} from '@playwright/
 import {NOW} from './data'
 import {FakeServer, type TestUser} from './server'
 
-export const ORIGIN = 'http://localhost:4174'
+export const ORIGIN = `http://localhost:${Number(process.env.E2E_PORT) || 4174}`
 type Fixtures = {
   server: FakeServer
   /** Открывает приложение вошедшим пользователем. seed выполняется до первой синхронизации. */
