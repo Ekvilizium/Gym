@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from '../data/api'
+import {applyUpdate, useUpdateReady} from '../data/update'
 import {signIn} from '../data/session'
 import {plateColor} from '../ui/kit'
 
@@ -72,6 +73,9 @@ export function GoogleButton({onError}: {onError: (message: string) => void}) {
 
 export default function Auth({error: initial}: {error?: string}) {
   const [error, setError] = useState(initial || '')
+  // На экране входа прерывать нечего, поэтому скачанная новая версия применяется сразу, без кнопки «Обновить».
+  const update = useUpdateReady()
+  useEffect(() => { if (update) applyUpdate() }, [update])
   return <main className="auth">
     <div>
       <div className="auth-plates" aria-hidden="true">
