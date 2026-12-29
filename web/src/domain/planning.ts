@@ -55,6 +55,9 @@ export function chooseDay(plan: Plan & {id: string}, date: string, workouts: Fin
   if (mode === 'cycle') return cycle
   const weekday = new Date(date + 'T00:00:00Z').getUTCDay()
   const scheduled = days.find(d => weekdayOf(d) === weekday && !completed(d.id, date))
+  // Программу только что выбрали и ещё ни разу не выполняли: первый день предлагается сразу, а не «день отдыха»
+  // до ближайшего дня по расписанию. В строгом режиме расписание соблюдается буквально.
+  if (!history.length && !scheduled && mode !== 'fixed') return days[0]
   if (mode !== 'adaptive') return scheduled || (!days.some(d => weekdayOf(d) >= 0) ? cycle : undefined)
   const missed = days.filter(d => weekdayOf(d) >= 0 && weekdayOf(d) !== weekday &&
     !completed(d.id, shiftDate(date, -((weekday - weekdayOf(d) + 7) % 7))))

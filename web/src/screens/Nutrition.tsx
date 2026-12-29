@@ -143,8 +143,8 @@ export default function Nutrition() {
           <div className="section-head"><h2 className="h2">Еда</h2></div>
           {food.length ? <ul className="list">
             {food.map(item => <li key={item.id} className="item">
-              <button className="grow nutrition-row" onClick={() => setEditor({edit: item})} aria-label={`Изменить: ${item.name}`}>
-                <span className="item-title wrap" style={{display: 'block'}}>{item.name}</span>
+              <button className="grow nutrition-row" onClick={() => setEditor({edit: item})}>
+                <span className="item-title wrap" style={{display: 'block'}}><span className="sr-only">Изменить: </span>{item.name}</span>
                 <span className="item-sub" style={{display: 'block'}}>{[item.meal, macros(item)].filter(Boolean).join(' · ') || 'Без чисел — нажми, чтобы добавить'}</span></button>
               <button className="icon-btn" aria-label={`Удалить: ${item.name}`} onClick={() => removeFood(item)}><Icon name="trash" size={20}/></button>
             </li>)}
@@ -162,8 +162,8 @@ export default function Nutrition() {
               <div className="stat-value">{fmt0(water)}<small>мл</small></div>
               <div className="caption">{goals.water ? `цель ${fmt0(goals.water)} мл` : `ориентир ${fmt0(DEFAULT_WATER)} мл — свою цель можно задать в целях`}</div>
               <div className="btn-row mt2">
-                <button className="btn sm" disabled={!water} onClick={() => setWater(water - GLASS)} aria-label={`Убрать ${GLASS} миллилитров`}>−{GLASS}</button>
-                <button className="btn sm primary" onClick={() => setWater(water + GLASS)} aria-label={`Добавить ${GLASS} миллилитров`}>+{GLASS} мл</button>
+                <button className="btn sm" disabled={!water} onClick={() => setWater(water - GLASS)} aria-label={`−${GLASS} мл, убрать воду`}>−{GLASS}</button>
+                <button className="btn sm primary" onClick={() => setWater(water + GLASS)} aria-label={`+${GLASS} мл, добавить воду`}>+{GLASS} мл</button>
                 <button className="btn sm quiet" disabled={!water} onClick={() => { const before = water; setWater(0); toast('Вода сброшена', 'Вернуть', () => setWater(before)) }}>Сбросить</button>
               </div>
             </div>

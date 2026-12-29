@@ -71,7 +71,7 @@ export class FakeServer {
     if (!user) return json({error: 'Нужен вход.'}, 401)
     if (name === 'logout') { this.sessions.delete(token!); return json({ok: true}) }
     if (name === 'sessions') return json({sessions: [...this.sessions].filter(([, owner]) => owner === user.id).map(([id], i) => ({id: 'session-' + i, agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari', created_at: new Date().toISOString(), seen_at: new Date().toISOString(), current: id === token}))})
-    if (name === 'sessions/revoke') { for (const [id, owner] of this.sessions) if (owner === user.id && id !== token) this.sessions.delete(id); return json({ok: true}) }
+    if (name === 'sessions/revoke') { let revoked = 0; for (const [id, owner] of this.sessions) if (owner === user.id && id !== token) { this.sessions.delete(id); revoked++ } return json({revoked}) }
     if (name === 'release') { user.release = Number(request.postDataJSON().release) || 0; return json({ok: true}) }
     if (name === 'account/delete') { this.records.delete(user.id); this.users.delete(user.email); this.expire(user.id); return json({ok: true}) }
     if (name.startsWith('media/')) {

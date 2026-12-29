@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 import {setPref, useApp, usePref} from '../data/hooks'
 import {equipmentLabels} from '../domain/exerciseDatabase'
 import {isDate} from '../domain/legacy'
@@ -80,7 +80,9 @@ function Cycle() {
   const {store} = useApp()
   const training = usePref('training')
   const [text, setText] = useState(training.cycle || '')
-  useEffect(() => { setText(training.cycle || '') }, [training.cycle])
+  // Значение извне подхватывается при отрисовке: отложенный эффект мог затереть только что введённый текст.
+  const [seen, setSeen] = useState(training.cycle || '')
+  if (seen !== (training.cycle || '')) { setSeen(training.cycle || ''); setText(training.cycle || '') }
   const date = today()
   const weeks = (training.cycle || '').split('\n').filter(line => line.trim())
   const now = phase(training, date)
@@ -185,8 +187,8 @@ export default function Settings() {
           <div className="section-head"><h2 className="h2">Залы</h2><button onClick={() => setGymEditor({index: null})}>Добавить зал</button></div>
           <ul className="list">
             {list.map((gym, index) => <li key={index} className="item">
-              <button className="grow settings-gym" onClick={() => setGymEditor({index})} aria-label={`Изменить зал «${gym.name}»`}>
-                <span className="item-title wrap" style={{display: 'block'}}>{gym.name}</span>
+              <button className="grow settings-gym" onClick={() => setGymEditor({index})}>
+                <span className="item-title wrap" style={{display: 'block'}}><span className="sr-only">Изменить зал: </span>{gym.name}</span>
                 <span className="item-sub" style={{display: 'block'}}>гриф {fmt(gym.bar)} кг · блины {gym.plates.length ? gym.plates.map(plate => fmt(plate)).join(', ') : 'не выбраны'}</span></button>
               {index === currentGym ? <span className="tag good">текущий</span> : <button className="btn sm" onClick={() => chooseGym(index)}>Выбрать</button>}
             </li>)}

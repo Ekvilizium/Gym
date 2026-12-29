@@ -37,7 +37,7 @@ self.addEventListener('message', event => {
 
 const cacheFirst = async (request, cacheName) => {
   const cache = await caches.open(cacheName)
-  const hit = await cache.match(request)
+  const hit = await cache.match(request, {ignoreVary: true})
   if (hit) return hit
   const response = await fetch(request)
   if (response.ok && response.status === 200) void cache.put(request, response.clone()).catch(() => {})
@@ -50,12 +50,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return
   if (request.mode === 'navigate') {
-    event.respondWith(caches.match('/', {cacheName: SHELL}).then(hit => hit || fetch(request)))
+    event.respondWith(caches.match('/', {cacheName: SHELL, ignoreVary: true}).then(hit => hit || fetch(request)))
     return
   }
   if (url.pathname.startsWith('/exercise-media/') || url.pathname.startsWith('/models/')) {
     event.respondWith(cacheFirst(request, MEDIA).catch(() => new Response('', {status: 504})))
     return
   }
-  event.respondWith(caches.match(request, {cacheName: SHELL}).then(hit => hit || (url.pathname.startsWith('/assets/') ? cacheFirst(request, SHELL) : fetch(request))))
+  event.respondWith(caches.match(request, {cacheName: SHELL, ignoreVary: true}).then(hit => hit || (url.pathname.startsWith('/assets/') ? cacheFirst(request, SHELL) : fetch(request))))
 })

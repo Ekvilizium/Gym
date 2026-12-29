@@ -50,9 +50,9 @@
 /* «Мел» */
 :root,[data-theme="light"]{
   --bg:#ECEEEA; --surface:#FAFBF8; --well:#E0E4DE; --raise:#FFFFFF;
-  --ink:#13171A; --ink-2:#48515A; --ink-3:#6B747C; --line:#D2D7D0; --line-2:#BEC5BD;
+  --ink:#13171A; --ink-2:#48515A; --ink-3:#59626A; --line:#D2D7D0; --line-2:#BEC5BD;
   --action:#1E4FD0; --action-ink:#FFFFFF; --action-soft:#DFE7FB;
-  --good:#1C7F45; --good-soft:#DCEFE2; --gold:#9A6B00; --gold-fill:#EBB410; --gold-soft:#FBF0CC;
+  --good:#18703C; --good-soft:#DCEFE2; --gold:#7D5700; --gold-fill:#EBB410; --gold-soft:#FBF0CC;
   --bad:#BE2E27; --bad-soft:#F9E1DF;
   --shadow-sheet:0 -8px 40px rgba(19,23,26,.16); --shadow-pop:0 6px 24px rgba(19,23,26,.14);
   --scrim:rgba(19,23,26,.44); --theme:#ECEEEA;

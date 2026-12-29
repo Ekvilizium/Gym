@@ -49,10 +49,11 @@ export default function Plans(_props: {id?: string}) {
             {sorted.map(plan => {
               const active = plan.id === activeId
               return <li key={plan.id} className="row" style={{gap: 0}}>
-                <button className="item grow" onClick={() => go('/plans/' + plan.id)} aria-label={`${plan.name}${active ? ', активная' : ''}. Открыть редактор`}>
+                <button className="item grow" onClick={() => go('/plans/' + plan.id)}>
                   <span className="grow">
                     <span className="item-title wrap" style={{display: 'block'}}>{plan.name}{active && <span className="tag good" style={{marginLeft: 8, verticalAlign: 2}}>активная</span>}</span>
                     <span className="item-sub" style={{display: 'block'}}>{summary(plan)}</span>
+                    <span className="sr-only">. Открыть редактор</span>
                   </span>
                 </button>
                 {!active && <button className="btn sm" style={{flex: 'none'}} onClick={() => activate(plan)} aria-label={`Сделать «${plan.name}» активной`}>Выбрать</button>}

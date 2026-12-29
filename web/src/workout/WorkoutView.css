@@ -20,9 +20,11 @@
 
 /* Действия идущей тренировки — всегда под пальцем; плашка «идёт тренировка» здесь дублировала бы их */
 .wv-bar{position:sticky;z-index:10;bottom:calc(var(--nav-h) + var(--safe-b));margin:var(--s6) calc(-1*var(--s4)) 0;padding:var(--s3) var(--s4);
-  background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:var(--s2)}
+  background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s2)}
 .wv-bar .btn{padding:0 var(--s3)}
 .wv-long{display:none}
+/* На узком телефоне (в Safari текст шире) две подписи не помещаются: слева остаётся значок, у кнопки есть aria-label */
+@media (max-width:379px){.wv-bar .wv-short{display:none}}
 .shell:has(.wv-active) .livebar{display:none}
 .has-livebar .page.wv-active{padding-bottom:calc(var(--nav-h) + var(--safe-b) + var(--s4))}
 .page.wv-active{padding-bottom:calc(var(--nav-h) + var(--safe-b) + var(--s4))}

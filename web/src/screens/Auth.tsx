@@ -21,6 +21,14 @@ const loadGoogle = () => script ||= new Promise<void>((resolve, reject) => {
 export function GoogleButton({onError}: {onError: (message: string) => void}) {
   const slot = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'off'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  // Не получилось (нет сети, сервер недоступен) — пробуем снова, когда сеть вернулась, или по кнопке.
+  useEffect(() => {
+    if (state !== 'off') return
+    const retry = () => { setState('loading'); setAttempt(n => n + 1) }
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [state])
   useEffect(() => {
     let alive = true
     void (async () => {
@@ -46,8 +54,9 @@ export function GoogleButton({onError}: {onError: (message: string) => void}) {
       }
     })()
     return () => { alive = false }
-  }, [onError])
+  }, [onError, attempt])
   return <>
+    {state === 'off' && <button className="btn" onClick={() => { setState('loading'); setAttempt(n => n + 1) }}>Повторить</button>}
     {state === 'loading' && <div className="skeleton" style={{height: 44, width: 260, borderRadius: 22}} aria-label="Загружаем вход"/>}
     {/* color-scheme: light — иначе в тёмной теме браузер рисует под iframe Google белую подложку */}
     <div className="google-slot" ref={slot} hidden={state !== 'ready'}/>

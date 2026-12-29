@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {buildBackup, canonical, parseV4, planImport, preview, readBackup, type Item} from './backup'
 import {bodyCsv, workoutsCsv} from './csv'
 import {deviceName} from './device'
+import {setPersonal} from './exerciseDatabase'
 import type {Kind, Workout} from './types'
 
 const MEDIA = '3f2b8c1e-5a4d-4c6b-9e7f-0a1b2c3d4e5f'
@@ -135,6 +136,20 @@ describe('резервная копия формата 4', () => {
     // Записи старого формата проходят строгую проверку формата 4: импортированное можно снова выгрузить и прочитать.
     expect(readBackup(file(plan.write)).records).toEqual(plan.write)
     expect(() => readBackup(JSON.stringify({...legacy, sessions: {x: {date: 'вчера', finished: true, ex: []}}}))).toThrow(/Ничего не импортировано/)
+  })
+  it('своё упражнение из старой копии связано с подходами и программой, повторный разбор даёт то же самое', () => {
+    const legacy = {version: 3, active: 'base', body: [],
+      plans: [{id: 'base', name: 'Моя', days: [{id: 'a', name: 'День', ex: [{name: 'Тяга в хаммере', sets: 3, reps: '8'}, {name: 'Жим штанги лёжа', sets: 3, reps: '8'}]}]}],
+      sessions: {'2026-12-01|base|a': {date: '2026-12-01', finished: true, name: 'День', ex: [{name: ' тяга в Хаммере', rows: [{w: '50', r: '8', done: true}]}, {name: 'Жим штанги лёжа', rows: [{w: '60', r: '8', done: true}]}]}},
+      training: {custom: [{id: 'personal-7', name: 'Тяга в хаммере', primary: 'Спина'}]}}
+    const first = readBackup(JSON.stringify(legacy)).records
+    const session = first.find(r => r.kind === 'workout')!.data as Workout
+    expect(session.items[0].exerciseId).toBe('personal-7')
+    expect(session.items[1].exerciseId).not.toBe('personal-7')
+    expect((first.find(r => r.kind === 'plan')!.data as {days: {items: {exerciseId: string}[]}[]}).days[0].items[0].exerciseId).toBe('personal-7')
+    // После импорта своё упражнение уже в каталоге устройства — разбор того же файла не должен измениться.
+    setPersonal([{id: 'personal-7', name: 'Тяга в хаммере', primary: 'Спина', secondary: [], equipment: 'machine', mode: 'strength'} as Parameters<typeof setPersonal>[0][number]])
+    try { expect(readBackup(JSON.stringify(legacy)).records).toEqual(first) } finally { setPersonal([]) }
   })
 })
 

@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState, useRef} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useState, useRef} from 'react'
 import {askStart, onStart, takeStart} from '../data/intent'
 import {SyncBadge} from '../App'
 import {activePlan, deleteWorkout, editWorkout, startWorkout} from '../data/actions'
@@ -107,8 +107,12 @@ export default function Today() {
   // Кнопка «+» в навигации и ярлык приложения: продолжить начатую или открыть выбор тренировки.
   const hasDraft = useRef(false)
   hasDraft.current = !!draft
+  // Экран, скрытый Suspense (пока грузится следующий раздел), остаётся подписанным на намерение, но уже не на экране:
+  // такой экземпляр не должен забирать нажатие «+» у того, который действительно показан.
+  const shown = useRef(false)
+  useLayoutEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
   useEffect(() => {
-    const act = () => { if (!takeStart()) return; if (hasDraft.current) go('/live'); else setChooser(true) }
+    const act = () => { if (!shown.current || !takeStart()) return; if (hasDraft.current) go('/live'); else setChooser(true) }
     if (route.query.get('start') === '1') { askStart(); go('/', {replace: true}) }
     act()
     return onStart(act)

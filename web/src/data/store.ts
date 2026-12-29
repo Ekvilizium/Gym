@@ -228,12 +228,19 @@ export class Store {
   clearCopies(keys: string[]) { return this.persist(keys.map(key => ({store: 'copies' as const, key}))) }
 
   // ── Файлы фото: лежат локально, пока не загружены, и как офлайн-кеш после ──────────────
-  saveBlob(id: string, blob: Blob, uploaded = false) { return this.persist([{store: 'blobs', key: id, value: {blob, uploaded}}]) }
+  // Хранятся байты, а не Blob: Safari в приватном режиме и некоторые сборки WebKit не умеют класть Blob в IndexedDB.
+  async saveBlob(id: string, blob: Blob, uploaded = false) {
+    const bytes = await blob.arrayBuffer()
+    return this.persist([{store: 'blobs', key: id, value: {bytes, type: blob.type || 'image/jpeg', uploaded}}])
+  }
   async blob(id: string) {
-    return new Promise<{blob: Blob; uploaded: boolean} | undefined>((resolve, reject) => {
+    const stored = await new Promise<{bytes?: ArrayBuffer; type?: string; blob?: Blob; uploaded: boolean} | undefined>((resolve, reject) => {
       const request = this.db.transaction('blobs').objectStore('blobs').get(id)
       request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error)
     })
+    if (!stored) return undefined
+    const blob = stored.bytes ? new Blob([stored.bytes], {type: stored.type || 'image/jpeg'}) : stored.blob
+    return blob ? {blob, uploaded: stored.uploaded} : undefined
   }
   async blobKeys() {
     return new Promise<string[]>((resolve, reject) => {

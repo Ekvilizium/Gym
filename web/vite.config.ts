@@ -11,7 +11,7 @@ const serviceWorker = () => ({
   name: 'gym-service-worker', apply: 'build' as const,
   generateBundle(_: unknown, bundle: Record<string, {fileName: string}>) {
     const assets = Object.values(bundle).map(item => item.fileName).filter(name => /\.(js|css|woff2)$/.test(name) && !/three|MuscleModel/.test(name)).map(name => '/' + name)
-    const statics = readdirSync('public').filter(name => /\.(svg|png|webmanifest)$/.test(name)).map(name => '/' + name)
+    const statics = readdirSync('public').filter(name => /\.(svg|png|webmanifest|js)$/.test(name)).map(name => '/' + name)
     const source = readFileSync('sw.template.js', 'utf8').replace('__SW_VERSION__', version + '-' + build).replace('__SW_FILES__', JSON.stringify(['/', ...assets, ...statics].sort()))
     ;(this as unknown as {emitFile(file: {type: 'asset'; fileName: string; source: string}): void}).emitFile({type: 'asset', fileName: 'sw.js', source})
   },

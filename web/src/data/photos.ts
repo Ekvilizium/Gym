@@ -28,11 +28,53 @@ export async function downscale(file: Blob): Promise<Blob> {
   finally { bitmap.close() }
 }
 
+let blobSupport: Promise<boolean> | undefined
+/**
+ * Умеет ли браузер хранить файлы в IndexedDB. Safari в частном режиме не умеет: транзакция с Blob
+ * прерывается без ошибки. Проверяем один раз на отдельной пробной базе, чтобы не портить дневник.
+ */
+export const canStoreBlobs = () => blobSupport ||= new Promise<boolean>(resolve => {
+  const name = 'gym4:blob-probe'
+  try {
+    const request = indexedDB.open(name)
+    request.onupgradeneeded = () => { request.result.createObjectStore('probe') }
+    request.onerror = request.onblocked = () => resolve(false)
+    request.onsuccess = () => {
+      const db = request.result
+      const finish = (ok: boolean) => { db.close(); try { indexedDB.deleteDatabase(name) } catch { /* не критично */ } resolve(ok) }
+      try {
+        const tx = db.transaction('probe', 'readwrite')
+        tx.objectStore('probe').put(new Blob(['1'], {type: 'text/plain'}), 'x')
+        tx.oncomplete = () => finish(true); tx.onerror = tx.onabort = () => finish(false)
+      } catch { finish(false) }
+    }
+  } catch { resolve(false) }
+})
+
+const NO_PLACE = 'Этот браузер не хранит фото на устройстве (так бывает в частном режиме Safari), а сервер сейчас недоступен. Фото не добавлено — повтори, когда появится связь.'
+/**
+ * Сохраняет файл фото: на устройство (офлайн-копия, загрузку на сервер делает синхронизация), а если браузер
+ * не хранит файлы — сразу на сервер. Если не вышло ни то, ни другое — ошибка: запись без файла не создаётся.
+ */
+export async function saveMedia(store: Store, id: string, blob: Blob) {
+  if (await canStoreBlobs()) {
+    await store.saveBlob(id, blob)
+    if (await store.blob(id).catch(() => undefined)) return
+  }
+  if (!navigator.onLine) throw new Error(NO_PLACE)
+  try {
+    // Тело — байты, а не Blob: так запрос одинаково уходит во всех браузерах и виден автотестам WebKit.
+    const response = await fetch(mediaUrl(id), {method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+      headers: {'Content-Type': blob.type || 'image/jpeg', 'X-Gym': '1'}, body: await blob.arrayBuffer(), signal: AbortSignal.timeout(60_000)})
+    if (!response.ok) throw new Error(String(response.status))
+  } catch { throw new Error(NO_PLACE) }
+}
+
 /** Добавляет фото в галерею. Возвращает id записи. */
 export async function addPhoto(store: Store, file: Blob, date: string, note?: string) {
   const blob = await downscale(file)
   const id = uid(), record = uid()
-  await store.saveBlob(id, blob)
+  await saveMedia(store, id, blob)
   const data: Photo = {date, mediaId: id}
   if (note?.trim()) data.note = note.trim()
   await store.put('photo', record, data)

@@ -369,7 +369,7 @@ button.item:active,a.item:active{background:var(--well)}
 .month{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .month .wd{font-size:var(--t-caption);color:var(--ink-3);text-align:center;padding-bottom:6px}
 .month button{aspect-ratio:1;border-radius:var(--r-control);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 17px/1 var(--font-display);color:var(--ink-2)}
-.month button.out{color:var(--line-2)}
+.month button.out{color:var(--ink-3);font-weight:400}   /* --line-2 давал контраст 1,7:1 — числа соседнего месяца не читались */
 .month button.today{box-shadow:inset 0 0 0 2px var(--line-2)}
 .month button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .month button i{width:7px;height:7px;border-radius:50%;background:transparent}
@@ -415,3 +415,18 @@ button.item:active,a.item:active{background:var(--well)}
 /* Узкие экраны: подписи навигации не слипаются */
 @media (max-width:359px){ .nav-item{font-size:11px;letter-spacing:-.01em} .nav-inner{grid-template-columns:1fr 1fr 64px 1fr 1fr} }
 @media (max-width:359px){ .rest small{display:none} }
+
+/* Текст только для экранного диктора: уточняет действие, не меняя видимую подпись (WCAG 2.5.3 — видимый текст входит в имя). */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* Увеличенный текст (масштаб текста в браузере до 200%): колонки сжимаются, а не раздвигают страницу вбок;
+   длинные подписи переносятся, подписи вкладок обрезаются внутри своей колонки. */
+.nav-inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px minmax(0,1fr) minmax(0,1fr)}
+.nav-item{min-width:0;overflow:hidden}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))} .stats.two,.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:600px){.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{min-width:0} .stat-label{overflow-wrap:anywhere} .stat-value{white-space:normal;overflow-wrap:anywhere}
+.livebar>.grow{min-width:0}
+@media (max-width:359px){.nav-inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px minmax(0,1fr) minmax(0,1fr)}}
+/* В режиме подхода уведомление не закрывает кнопки шапки */
+.live .toasts{left:56px;right:56px}
+.live .toast{padding-left:var(--s3);font-size:var(--t-small)}

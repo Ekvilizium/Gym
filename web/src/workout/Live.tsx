@@ -43,8 +43,10 @@ function Dial({label, value, unit, step, decimal, quick, onChange}: {
   const bump = (delta: number) => { haptic(8); onChange(Math.max(0, Math.round(((value || 0) + delta) * 100) / 100)) }
   return <div className="dial">
     <span className="dial-label">{label}</span>
-    <button className={'dial-value' + (value == null ? ' blank' : '')} onClick={() => setPad(true)} aria-label={`${label}: ${value == null ? 'не указано' : fmt(value)} ${unit || ''}. Изменить`}>
-      {value == null ? '0' : fmt(value)}{unit && <small>{unit}</small>}
+    <button className={'dial-value' + (value == null ? ' blank' : '')} onClick={() => setPad(true)}>
+      <span className="sr-only">{label}: </span>{value == null
+        ? <><span aria-hidden="true">0{unit && <small> {unit}</small>}</span><span className="sr-only">не указано</span></>
+        : <>{fmt(value)}{unit && <small> {unit}</small>}</>}<span className="sr-only">. Изменить</span>
     </button>
     <div className="dial-steps">
       <button onClick={() => bump(-step)} aria-label={`${label}: минус ${fmt(step)}`}>−{fmt(step)}</button>
@@ -54,9 +56,17 @@ function Dial({label, value, unit, step, decimal, quick, onChange}: {
   </div>
 }
 
+type Watch = {from?: number; base: number}
+const readWatch = (storageKey: string) => { try { return JSON.parse(localStorage.getItem(storageKey) || 'null') as Watch | null } catch { return null } }
+/** Сколько секунд сейчас на секундомере подхода (идущем или на паузе); null — секундомер не трогали. */
+const watchSeconds = (storageKey: string) => {
+  const state = readWatch(storageKey)
+  return state ? state.base + (state.from ? Math.floor((Date.now() - state.from) / 1000) : 0) : null
+}
+
 /** Секундомер для упражнений на время. Момент старта хранится, поэтому блокировка экрана его не сбивает. */
 function Stopwatch({storageKey, value, target, onChange}: {storageKey: string; value?: number; target?: number; onChange: (seconds: number) => void}) {
-  const read = () => { try { return JSON.parse(localStorage.getItem(storageKey) || 'null') as {from?: number; base: number} | null } catch { return null } }
+  const read = () => readWatch(storageKey)
   const [state, setState] = useState(read)
   const [, tick] = useState(0)
   const [pad, setPad] = useState(false)
@@ -194,6 +204,7 @@ export default function Live() {
   const resting = rest && rest.workout === workout.id
   const upcoming = nextStep(items, valid)
 
+  const watchKey = `gym4:watch:${workout.id}:${item.id}:${s}`
   const patch = (values: Partial<SetEntry>) => editWorkout(store, workout.id, w => { Object.assign(w.items[i].sets[s], values) })
   const jump = (index: number) => {
     const target = items[index]
@@ -203,11 +214,13 @@ export default function Live() {
   }
 
   const record = () => {
-    const values: Partial<SetEntry> = isTimed ? {seconds: set.seconds ?? base.seconds ?? 0, distance: set.distance}
+    // Записывается то, что показывает секундомер (в том числе идущий), а не цель из программы.
+    const values: Partial<SetEntry> = isTimed ? {seconds: watchSeconds(watchKey) ?? set.seconds ?? 0, distance: set.distance}
       : {weight: weight ?? 0, reps: reps ?? 0, ...(set.rir != null ? {rir: set.rir} : {})}
     if (!isTimed && !(values.reps! > 0)) { toast('Укажи число повторений'); return }
     if (isTimed && !(values.seconds! > 0)) { toast('Запусти секундомер или введи время'); return }
     haptic([12, 40, 12])
+    if (isTimed) { try { localStorage.removeItem(watchKey) } catch { /* не критично */ } }
     logSet(store, workout.id, i, s, values)
     const after = structuredClone(items); after[i].sets[s] = {...set, ...values, done: true}
     const next = nextStep(after, valid)
@@ -271,8 +284,8 @@ export default function Live() {
           const pr = x.done && !isTimed && prior.weight > 0 && (x.weight || 0) > prior.weight && x.kind !== 'warmup'
           return <button key={n} className={'setchip' + (x.done ? ' done' : '') + (n === s ? ' cur' : '') + (x.kind === 'warmup' ? ' warm' : '') + (pr ? ' pr' : '')}
             aria-current={n === s ? 'step' : undefined} onClick={() => setCursor([i, n])}
-            aria-label={`Подход ${n + 1}${x.done ? ': ' + setLabel(item, x) : ''}`}>
-            {x.done ? setLabel(item, x) : n + 1}
+            >
+            <span className="sr-only">Подход {x.done ? `${n + 1}: ` : ''}</span>{x.done ? setLabel(item, x) : n + 1}{' '}
             {(x.kind && x.kind !== 'work') ? <small>{KIND_SHORT[x.kind]}</small> : x.done ? null : <small>{item.reps && !isTimed ? item.reps : ''}</small>}
           </button>
         })}
@@ -282,13 +295,14 @@ export default function Live() {
       {item.note && <p className="well small mt4 wrap"><Icon name="note" size={16} style={{display: 'inline', verticalAlign: '-3px', marginRight: 6}}/>{item.note}</p>}
       {gym.machines[item.exerciseId] && <p className="well small mt2 wrap"><Icon name="settings" size={16} style={{display: 'inline', verticalAlign: '-3px', marginRight: 6}}/>{gym.machines[item.exerciseId]}</p>}
 
-      {load && <button className="mt4 barbell-box" onClick={() => setSheet('plates')} aria-label="Раскладка блинов">
+      {load && <button className="mt4 barbell-box" onClick={() => setSheet('plates')}>
+        <span className="sr-only">Раскладка блинов, </span>
         <Barbell plates={load.plates} rest={load.rest}/>
         <div className="caption center">{load.plates.length ? `на сторону: ${load.plates.map(p => fmt(p)).join(' + ')}` : 'пустой гриф'}{!load.possible ? ` · не хватает ${fmt(load.rest)} кг` : ''}</div>
       </button>}
 
       <div className="dials">
-        {isTimed ? <Stopwatch storageKey={`gym4:watch:${workout.id}:${item.id}:${s}`} value={seconds} target={item.seconds} onChange={v => patch({seconds: v})}/>
+        {isTimed ? <Stopwatch key={watchKey + (set.done ? ':done' : '')} storageKey={watchKey} value={seconds} target={item.seconds} onChange={v => patch({seconds: v})}/>
           : <>
             <Dial label={isAssisted ? 'Противовес' : mode === 'body' ? 'Доп. вес' : 'Вес'} unit="кг" value={weight} step={step} decimal
               quick={[...new Set([lastSet?.weight, tip?.weight, prior.weight || undefined].filter((x): x is number => !!x))].slice(0, 3)} onChange={v => patch({weight: v})}/>
@@ -351,7 +365,7 @@ export default function Live() {
       </div>
       <div className="list mt4">
         <Row icon="plus" title="Добавить упражнение" onClick={() => setSheet('add')}/>
-        <Row icon="check" title="Завершить тренировку" sub={`${done} из ${total} подходов`} onClick={() => setSheet(allDone ? null : 'finish')} chevron={false}/>
+        <Row icon="check" title="Завершить тренировку" sub={`${done} из ${total} подходов`} onClick={() => { if (allDone) { setSheet(null); finish() } else setSheet('finish') }} chevron={false}/>
         <Row icon="close" title="Отменить тренировку" sub="Удалить без сохранения" onClick={() => setSheet('cancel')} chevron={false}/>
       </div>
     </Sheet>}

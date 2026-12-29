@@ -243,3 +243,18 @@ describe('импорт прежних форматов', () => {
     expect((old.records.find(r => r.kind === 'workout')!.data as any).items[0].sets[0]).toEqual({done: true, weight: 60, reps: 8})
   })
 })
+
+describe('первый день новой программы', () => {
+  const plan = {id: 'p', name: 'П', days: [{id: 'a', name: 'A', weekday: 1, items: []}, {id: 'b', name: 'B', weekday: 3, items: []}]}
+  it('без истории предлагается сразу, даже не в свой день недели', () => {
+    expect(chooseDay(plan, '2026-12-29', [])?.id).toBe('a')            // вторник
+  })
+  it('в строгом режиме расписание соблюдается', () => {
+    expect(chooseDay(plan, '2026-12-29', [], {training: {mode: 'fixed'}})).toBeUndefined()
+  })
+  it('после первой тренировки действует расписание', () => {
+    const done = [{id: 'w', date: '2026-12-28', name: 'A', finished: true, planId: 'p', dayId: 'a', items: []}]
+    expect(chooseDay(plan, '2026-12-29', done)).toBeUndefined()
+    expect(chooseDay(plan, '2026-12-30', done)?.id).toBe('b')
+  })
+})

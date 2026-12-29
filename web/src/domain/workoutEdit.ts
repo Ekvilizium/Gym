@@ -63,6 +63,16 @@ export function repeatItems(items: WorkoutItem[]): WorkoutItem[] {
   }))
 }
 
+/**
+ * Возобновление завершённой тренировки. Начало сдвигается так, чтобы уже набранная длительность сохранилась:
+ * иначе после повторного завершения время считалось бы от исходного старта — часы и дни вместо минут. Меняет объект.
+ */
+export function resume(workout: {finished?: boolean; startedAt?: number; endedAt?: number}, now: number) {
+  if (workout.startedAt && workout.endedAt) workout.startedAt = now - Math.max(0, workout.endedAt - workout.startedAt)
+  workout.finished = false
+  delete workout.endedAt
+}
+
 /** Сетка месяца «YYYY-MM» с понедельника: пустые ячейки — null. */
 export function monthGrid(month: string): (string | null)[] {
   const first = new Date(month + '-01T00:00:00Z')

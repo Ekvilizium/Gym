@@ -37,14 +37,14 @@ test('вес меняется шагом и цифровой клавиатур�
   await signedIn(seedDiary)
   await page.getByRole('region', {name: 'Тренировка дня'}).getByRole('button', {name: 'Начать тренировку'}).click()
   const weight = page.getByRole('button', {name: /^Вес: .*Изменить/})
-  const before = await weight.getAttribute('aria-label')
+  const before = (await weight.textContent())!
   await page.getByRole('button', {name: /Вес: плюс/}).click()
-  await expect(weight).not.toHaveAttribute('aria-label', before!)
+  await expect(weight).not.toHaveText(before)
   await weight.click()
   const pad = page.getByRole('dialog')
   for (const key of ['1', '0', '2', 'Запятая', '5']) await pad.getByRole('button', {name: key, exact: true}).click()
   await pad.getByRole('button', {name: /Готово|Сохранить/}).click()
-  await expect(weight).toHaveAttribute('aria-label', /102,5/)
+  await expect(weight).toHaveAccessibleName(/^Вес: 102,5 кг\s*\. Изменить$/)
 })
 
 test('перезагрузка посреди тренировки ничего не теряет', async ({page, signedIn}) => {

@@ -1,6 +1,6 @@
 import {useMemo, useRef, useState} from 'react'
 import {useApp, useList, useSync, useWorkouts} from '../data/hooks'
-import {addPhoto, blobToDataUrl, dataUrlToBlob, photoFile} from '../data/photos'
+import {addPhoto, blobToDataUrl, dataUrlToBlob, photoFile, saveMedia} from '../data/photos'
 import {buildBackup, planImport, preview, readBackup, type ImportMode, type Item, type MediaFile, type Parsed} from '../domain/backup'
 import {bodyCsv, workoutsCsv} from '../domain/csv'
 import {finishedOnly} from '../domain/metrics'
@@ -47,7 +47,7 @@ function ImportSheet({incoming, onDone, onClose}: {incoming: Incoming; onDone: (
         const referenced = new Set([...parsed.records, ...store.list('photo').map(({id, data}) => ({kind: 'photo' as const, id, data}))]
           .flatMap(record => (record.kind === 'photo' ? [(record.data as {mediaId: string}).mediaId] : [])))
         const local = new Set(await store.blobKeys())
-        for (const file of parsed.media) if (referenced.has(file.mediaId) && !local.has(file.mediaId)) await store.saveBlob(file.mediaId, dataUrlToBlob(file.data))
+        for (const file of parsed.media) if (referenced.has(file.mediaId) && !local.has(file.mediaId)) await saveMedia(store, file.mediaId, dataUrlToBlob(file.data))
       }
       await store.putMany(plan.write)
       if (store.writeError) throw new Error('Не удалось записать на устройство: похоже, закончилось место. Импорт не завершён — освободи место и повтори, уже добавленное не задвоится.')

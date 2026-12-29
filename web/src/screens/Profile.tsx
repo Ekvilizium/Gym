@@ -31,7 +31,10 @@ function syncWords(status: SyncStatus, verified: boolean): [string, string] {
 /** Текстовое поле настройки: сохраняется при выходе из поля. */
 function TextPref({label, value, placeholder, max, onSave}: {label: string; value: string; placeholder?: string; max: number; onSave: (value: string) => void}) {
   const [text, setText] = useState(value)
-  useEffect(() => { setText(value) }, [value])
+  // Значение извне (синхронизация) подхватывается при отрисовке, а не эффектом: отложенный эффект
+  // после появления экрана мог затереть только что введённый текст.
+  const [seen, setSeen] = useState(value)
+  if (seen !== value) { setSeen(value); setText(value) }
   return <label className="field"><span>{label}</span>
     <input className="input" value={text} maxLength={max} placeholder={placeholder} onChange={event => setText(event.target.value)}
       onBlur={() => { if (text.trim() !== value) onSave(text.trim()) }}/></label>
@@ -71,7 +74,7 @@ function Devices() {
           right={device.current ? <span className="tag good">это устройство</span> : undefined}/></li>)}
       </ul>}
     <button className="btn wide mt4" disabled={!available || busy || (!!list && !others)} onClick={() => setConfirm(true)}>Выйти на остальных устройствах</button>
-    {list && !others && available && <p className="caption mt2">Аккаунт открыт только здесь.</p>}
+    {available && <p className="caption mt2" style={{minHeight: '1.4em'}}>{list && !others ? 'Аккаунт открыт только здесь.' : ''}</p>}
     {confirm && <Confirm title="Выйти на остальных устройствах?" action="Выйти на остальных" onClose={() => setConfirm(false)} onConfirm={() => void revoke()}
       text="На этом устройстве ты останешься в аккаунте. На остальных придётся войти заново; несинхронизированные записи там останутся на тех устройствах до входа."/>}
   </section>

@@ -1,4 +1,5 @@
 // Операции над дневником. Интерфейс вызывает только их — правила предметной области в одном месте.
+import {resume} from '../domain/workoutEdit'
 import {identity} from '../domain/exerciseDatabase'
 import {timed} from '../domain/exerciseMode'
 import {exerciseHistory, type Finished} from '../domain/metrics'
@@ -99,7 +100,7 @@ export function finishWorkout(store: Store, id: string) {
   })
 }
 export const reopenWorkout = (store: Store, id: string) =>
-  editWorkout(store, id, workout => { workout.finished = false; delete workout.endedAt })
+  editWorkout(store, id, workout => { resume(workout, Date.now()) })
 export const trashWorkout = (store: Store, id: string) =>
   editWorkout(store, id, workout => { workout.trashedAt = Date.now() })
 export const restoreWorkout = (store: Store, id: string) =>

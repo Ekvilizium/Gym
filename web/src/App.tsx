@@ -50,7 +50,7 @@ class Boundary extends Component<{children: ReactNode; name: string}, {failed: b
   }
 }
 
-const Loading = () => <div className="page" aria-busy="true" aria-label="Загрузка">
+const Loading = () => <div className="page" role="status" aria-busy="true" aria-label="Загрузка">
   <div className="skeleton" style={{height: 34, width: 180}}/>
   <div className="skeleton mt6" style={{height: 220}}/>
   <div className="skeleton mt4" style={{height: 90}}/>

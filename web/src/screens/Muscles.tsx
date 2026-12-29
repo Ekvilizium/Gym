@@ -140,10 +140,10 @@ export default function Muscles() {
           <div className="section-head"><h2 className="h2">По группам</h2></div>
           <div className="list">
             {sorted.map(row => <button key={row.name} className="muscles-row" aria-pressed={group === row.name}
-              aria-label={`${row.name}: ${rightText(row, mode)}. Открыть подробности`}
               onClick={() => { setGroup(row.name); setDetails(true) }}>
               <HBar label={row.name} max={max} right={rightText(row, mode)}
                 value={mode === 'indirect' ? row.direct : modeValue(row, mode, period)} sub={mode === 'indirect' ? row.indirect : undefined}/>
+              <span className="sr-only">. Открыть подробности</span>
             </button>)}
           </div>
           {mode === 'plan' && !plan && <p className="banner info mt2"><Icon name="info" size={20}/>

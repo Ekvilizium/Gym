@@ -19,7 +19,7 @@ function PhotoImg({mediaId, alt, className = ''}: {mediaId: string; alt: string;
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [source.url])
   if (source.loading) return <div className={'photos-ph ' + className} aria-hidden="true"/>
-  if (!source.url || failed) return <div className={'photos-ph ' + className} role="img" aria-label={alt + ' — фото недоступно без сети'}>
+  if (!source.url || failed) return <div className={'photos-ph ' + className} role="img" aria-label={alt ? alt + ' — фото недоступно без сети' : 'Фото недоступно без сети'}>
     <Icon name="cloudOff" size={24}/><small>Нет на устройстве</small></div>
   return <img className={className} src={source.url} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)}/>
 }
@@ -30,7 +30,9 @@ function Viewer({photo, canCompare, onCompare, onClose}: {photo: Item; canCompar
   const {store} = useApp()
   const [note, setNote] = useState(photo.note || '')
   const [confirm, setConfirm] = useState(false)
-  useEffect(() => { setNote(photo.note || '') }, [photo.note])
+  // Значение извне подхватывается при отрисовке: отложенный эффект мог затереть только что введённый текст.
+  const [seen, setSeen] = useState(photo.note || '')
+  if (seen !== (photo.note || '')) { setSeen(photo.note || ''); setNote(photo.note || '') }
   const save = (patch: Partial<Photo>) => store.update('photo', photo.id, draft => {
     Object.assign(draft, patch)
     if (!draft.note) delete draft.note
@@ -131,8 +133,8 @@ export default function Photos() {
       {months.map(month => <section key={month.name} className="section" aria-label={month.name}>
         <div className="section-head"><h2 className="h3 photos-month">{month.name}</h2></div>
         <div className="photos">
-          {month.items.map(photo => <button key={photo.id} onClick={() => setOpen(photo.id)} aria-label={'Открыть фото: ' + label(photo)}>
-            <PhotoImg mediaId={photo.mediaId} alt=""/><span>{fmtDateShort(photo.date)}</span></button>)}
+          {month.items.map(photo => <button key={photo.id} onClick={() => setOpen(photo.id)}>
+            <PhotoImg mediaId={photo.mediaId} alt=""/><span>{fmtDateShort(photo.date)}</span><span className="sr-only">. Открыть фото: {label(photo)}</span></button>)}
         </div>
       </section>)}
     </>}

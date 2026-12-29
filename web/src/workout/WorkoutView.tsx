@@ -1,7 +1,7 @@
 // Журнал тренировки. Один экран в трёх ролях: обзор идущей тренировки (таблицы подходов),
 // детали завершённой (с правкой по кнопке «Изменить») и итог сразу после завершения (?done=1).
 import {memo, useCallback, useEffect, useMemo, useState} from 'react'
-import {addExercise, addSet, deleteWorkout, editWorkout, finishWorkout, logSet, prefill, previousItem, reopenWorkout, restoreWorkout,
+import {addExercise, addSet, deleteWorkout, editWorkout, finishWorkout, logSet, prefill, previousItem, restoreWorkout,
   swapExercise, trashWorkout, unlogSet} from '../data/actions'
 import {useApp, usePref, useRecord, useWorkouts} from '../data/hooks'
 import {stopRest} from '../data/rest'
@@ -9,9 +9,9 @@ import {modeOf, timed} from '../domain/exerciseMode'
 import {assisted, bestSet, finishedOnly, isWork, minutes, recordsIn, setsDone, setsTotal, volume, type Finished, type PersonalRecord} from '../domain/metrics'
 import {advice, currentGym, nextStep, phase} from '../domain/planning'
 import {today, uid, type SetEntry, type SetKind, type Workout, type WorkoutItem} from '../domain/types'
-import {linkNext, monthGrid, moveItem, previousSame, repeatItems, shiftMonth, supersetLabels, unlink, type SupersetLabel} from '../domain/workoutEdit'
+import {linkNext, monthGrid, moveItem, previousSame, repeatItems, resume, shiftMonth, supersetLabels, unlink, type SupersetLabel} from '../domain/workoutEdit'
 import {Icon} from '../ui/icons'
-import {Confirm, count, Delta, Empty, fmt, fmt0, fmtClock, fmtDate, fmtDateFull, fmtDuration, fmtVolume, haptic, Numpad, Row, Seg, Sheet, Stat, toast} from '../ui/kit'
+import {Confirm, count, Delta, Empty, fmt, fmt0, fmtClock, fmtDate, fmtDateFull, fmtDuration, fmtVolume, haptic, Numpad, plural, Row, Seg, Sheet, Stat, toast} from '../ui/kit'
 import {back, go, useRoute} from '../ui/router'
 import {HistorySheet, setLabel, TechniqueSheet, TextSheet} from './Live'
 import Picker from './Picker'
@@ -204,7 +204,7 @@ function Summary({workout}: {workout: Finished}) {
   const total = volume(workout), sets = setsDone(workout), spent = minutes(workout)
   const exercises = workout.items.filter(item => item.sets.some(set => set.done))
   const delta = deltaText(total, last && volume(last))
-  const [hero, unit] = total > 0 ? fmtVolume(total) : [fmt(sets), sets === 1 ? 'подход' : 'подходов']
+  const [hero, unit] = total > 0 ? fmtVolume(total) : [fmt(sets), plural(sets, 'подход', 'подхода', 'подходов')]
 
   const save = async () => {
     setBusy(true)
@@ -330,7 +330,7 @@ function Journal({workout}: {workout: Finished}) {
   const busy = () => { if (other) toast(`Сначала заверши или отмени идущую тренировку «${other.name}»`); return !!other }
   const reopen = () => {
     if (busy()) return
-    reopenWorkout(store, id)
+    change(draft => { resume(draft, Date.now()) })
     setEditing(false)
     toast('Тренировка снова идёт', 'Отменить', () => restore(snapshot()))
   }

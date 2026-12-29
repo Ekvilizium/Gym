@@ -10,6 +10,7 @@ import {Store} from './store'
 import {ApiError, Sync} from './sync'
 
 const REMEMBER = 'gym4:user'
+const LOGOUT = 'gym4:logout'
 export type Phase = 'loading' | 'guest' | 'ready'
 export type Session = {phase: Phase; user?: User; store?: Store; sync?: Sync; error?: string; verified: boolean}
 
@@ -63,6 +64,12 @@ async function open(user: User, verified: boolean) {
 }
 
 export async function startSession() {
+  let leaving = false
+  try { leaving = localStorage.getItem(LOGOUT) === '1' } catch { /* хранилище недоступно */ }
+  if (leaving) {
+    try { await api.logout(); localStorage.removeItem(LOGOUT) }
+    catch { set({phase: 'guest', verified: false, error: 'Нет связи с сервером. Проверь интернет.'}); return }
+  }
   const cached = remembered()
   if (cached) await open(cached, false).catch(() => {})
   try {
@@ -94,7 +101,9 @@ export async function recheck() {
 
 export async function signOut({wipe = false} = {}) {
   const account = state.user?.id
-  try { await api.logout() } catch { /* офлайн: cookie истечёт сама, локально выходим в любом случае */ }
+  // Без сети сервер о выходе не узнает. Запоминаем это: при следующем открытии сначала завершим сеанс на сервере,
+  // иначе приложение само вошло бы обратно по ещё живой cookie.
+  try { await api.logout(); localStorage.removeItem(LOGOUT) } catch { try { localStorage.setItem(LOGOUT, '1') } catch { /* не критично */ } }
   state.sync?.stop(); await state.store?.flush(); state.store?.close()
   localStorage.removeItem(REMEMBER)
   if (wipe && account) {

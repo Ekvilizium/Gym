@@ -205,7 +205,7 @@ export function Numpad({title, unit, value, decimal = true, quick, onDone, onClo
     const key = (event: KeyboardEvent) => {
       if (/^\d$/.test(event.key)) press(event.key)
       else if (event.key === ',' || event.key === '.') press(',')
-      else if (event.key === 'Backspace') press('⌫')
+      else if (event.key === 'Backspace') { event.preventDefault(); press('⌫') }   // иначе WebKit уходит «назад» по истории
       else if (event.key === 'Enter') { event.preventDefault(); onDone(result()); onClose() }
     }
     document.addEventListener('keydown', key)
@@ -340,9 +340,11 @@ export function NumberField({label, value, unit, decimal, onChange, placeholder 
   label: string; value?: number; unit?: string; decimal?: boolean; onChange: (value: number | undefined) => void; placeholder?: string
 }) {
   const [open, setOpen] = useState(false)
+  const id = useId()
+  // Подпись связана с кнопкой: скринридер читает «Вес 82,5 кг», а не одно число без названия поля.
   return <div className="field">
-    <span>{label}</span>
-    <button className="input row-b" style={{textAlign: 'left'}} onClick={() => setOpen(true)}>
+    <span id={id + 'l'}>{label}</span>
+    <button className="input row-b" style={{textAlign: 'left'}} id={id + 'b'} aria-labelledby={`${id}l ${id}b`} onClick={() => setOpen(true)}>
       <span className={value == null ? 'dim' : 'num'} style={{fontSize: value == null ? 16 : 20, fontWeight: 600}}>{value == null ? placeholder : fmt(value)}</span>
       {unit && <span className="dim small">{unit}</span>}
     </button>

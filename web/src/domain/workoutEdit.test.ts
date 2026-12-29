@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import type {Finished} from './metrics'
 import type {WorkoutItem} from './types'
-import {linkNext, monthGrid, moveItem, previousSame, repeatItems, shiftMonth, supersetLabels, unlink} from './workoutEdit'
+import {linkNext, monthGrid, moveItem, previousSame, repeatItems, resume, shiftMonth, supersetLabels, unlink} from './workoutEdit'
 
 const item = (id: string, superset?: string): WorkoutItem => ({id, exerciseId: id, name: id, reps: '8', sets: [{done: true, weight: 10, reps: 8}], ...(superset ? {superset} : {})})
 const workout = (id: string, date: string, extra: Partial<Finished> = {}): Finished => ({id, date, name: 'Верх', finished: true, items: [], ...extra})
@@ -63,5 +63,21 @@ describe('правки тренировки', () => {
     expect(monthGrid('2027-02').filter(Boolean)).toHaveLength(28)
     expect(shiftMonth('2026-12', 1)).toBe('2027-01')
     expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+  })
+})
+
+describe('возобновление завершённой тренировки', () => {
+  it('сохраняет набранную длительность: после повторного завершения время не считается от исходного старта', () => {
+    const started = Date.parse('2026-12-26T18:00:00Z'), now = Date.parse('2026-12-29T16:30:00Z')
+    const workout = {finished: true, startedAt: started, endedAt: started + 66 * 60000}
+    resume(workout, now)
+    expect(workout.finished).toBe(false)
+    expect(workout.endedAt).toBeUndefined()
+    expect(now - workout.startedAt).toBe(66 * 60000)
+  })
+  it('без отметок времени только снимает завершение', () => {
+    const workout: {finished?: boolean; startedAt?: number; endedAt?: number} = {finished: true}
+    resume(workout, 1000)
+    expect(workout).toEqual({finished: false})
   })
 })
