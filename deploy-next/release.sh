@@ -1,12 +1,13 @@
 #!/bin/bash
 # Сборка релиза из исходников в ~/gym-host/releases/<id>. Ничего не переключает и не трогает базу.
 # Использование: deploy-next/release.sh [каталог исходников]   (по умолчанию — каталог репозитория)
+# GYM_RELEASES=<каталог> — собрать в другое место (репетиция выпуска на стенде, production-каталог не затрагивается).
 set -euo pipefail
 source "$HOME/gym-host/db/env"
 src=$(cd "${1:-$(dirname "$0")/..}" && pwd)
 version=$(node -p "require('$src/web/package.json').version")
 id=$version-$(date +%Y%m%d%H%M)
-dest=$HOME/gym-host/releases/$id
+dest=${GYM_RELEASES:-$HOME/gym-host/releases}/$id
 mkdir -p "$dest"
 echo "== тесты сервера (временный кластер PostgreSQL)"
 (cd "$src/server" && npm ci --no-audit --no-fund >/dev/null && npx tsc --noEmit && bash test/run.sh)

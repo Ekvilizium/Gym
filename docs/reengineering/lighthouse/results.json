@@ -1,0 +1,6 @@
+[
+{"page":"guest","form":"mobile","performance":95,"accessibility":100,"bestPractices":100,"fcp":2253,"lcp":2404,"tbt":0,"cls":0.001,"si":2253,"bytes":204,"spread":"95/95/99","failed":[]},
+{"page":"guest","form":"desktop","performance":100,"accessibility":100,"bestPractices":100,"fcp":363,"lcp":444,"tbt":0,"cls":0,"si":363,"bytes":204,"spread":"100/100/100","failed":[]},
+{"page":"today","form":"mobile","performance":97,"accessibility":100,"bestPractices":100,"fcp":1883,"lcp":2264,"tbt":0,"cls":0,"si":1883,"bytes":189,"spread":"96/97/98","failed":[]},
+{"page":"today","form":"desktop","performance":100,"accessibility":100,"bestPractices":100,"fcp":504,"lcp":566,"tbt":0,"cls":0,"si":504,"bytes":275,"spread":"100/100/100","failed":[]}
+]
