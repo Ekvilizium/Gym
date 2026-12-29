@@ -46,6 +46,15 @@ const STATES: State[] = [
     await page.getByRole('button', {name: 'Записать подход'}).click()
     await expect(page.locator('.rest')).toBeVisible()
   }],
+  ['отчёт об обновлении, все пункты раскрыты', async page => {
+    await open(page, '/settings')
+    await page.getByRole('button', {name: /Отчёт об обновлении/}).click()
+    const sheet = page.getByRole('dialog', {name: 'Отчёт об обновлении'})
+    await expect(sheet).toBeVisible()
+    const closed = sheet.locator('.report-list button[aria-expanded="false"]')
+    while (await closed.count()) await closed.first().click()
+    await expect(sheet.locator('.report-list button[aria-expanded="true"]')).toHaveCount(15)
+  }],
   ['открытый лист (новый замер)', async page => {
     await open(page, '/body')
     await page.getByRole('button', {name: 'Замер', exact: true}).click()

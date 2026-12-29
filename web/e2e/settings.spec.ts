@@ -162,3 +162,21 @@ test('уведомление в конце отдыха: в Safari на iPhone �
     await expect(page.getByRole('switch', {name: 'Уведомление в конце отдыха'})).toHaveAttribute('aria-checked', 'false')
   }
 })
+
+test('отчёт об обновлении открывается из настроек: 15 пунктов, снимки до и после', async ({page, signedIn}) => {
+  await signedIn(seedPlan)
+  await open(page, '/settings')
+  await page.getByRole('button', {name: /Отчёт об обновлении/}).click()
+  const sheet = page.getByRole('dialog', {name: 'Отчёт об обновлении'})
+  await expect(sheet.locator('.report-list > li')).toHaveCount(15)
+  await sheet.getByRole('button', {name: /Снимки до и после/}).click()
+  const after = sheet.getByRole('img', {name: 'Экран «Сегодня» в версии 30'})
+  await expect(after).toBeVisible()
+  await expect.poll(() => after.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(360)
+  await sheet.getByRole('group', {name: 'Экран для сравнения'}).getByRole('button', {name: 'Прогресс'}).click()
+  await expect(sheet.getByRole('img', {name: 'Экран «Прогресс» в версии 29'})).toBeVisible()
+  // Ничего не вылезает за ширину листа
+  expect(await sheet.evaluate(node => { const body = node.querySelector('.report-list')!; return body.scrollWidth <= body.clientWidth })).toBe(true)
+  await sheet.getByRole('button', {name: 'Понятно'}).click()
+  await expect(sheet).toHaveCount(0)
+})

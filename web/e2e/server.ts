@@ -18,7 +18,7 @@ export class FakeServer {
 
   user(email: string): TestUser {
     let user = this.users.get(email)
-    if (!user) { user = {id: `00000000-0000-4000-8000-${String(this.users.size + 1).padStart(12, '0')}`, email, name: null, release: 300000}; this.users.set(email, user) }
+    if (!user) { user = {id: `00000000-0000-4000-8000-${String(this.users.size + 1).padStart(12, '0')}`, email, name: null, release: 300100}; this.users.set(email, user) }
     return user
   }
   rows(account: string) { let map = this.records.get(account); if (!map) { map = new Map(); this.records.set(account, map) } return map }

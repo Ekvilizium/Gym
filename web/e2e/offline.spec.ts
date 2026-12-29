@@ -20,8 +20,12 @@ test('без сети подходы пишутся, после возвраще
   await page.reload()                                                // перезагрузка без сети: данные на месте
   await expect(page.getByText('3 из 14 подходов')).toBeVisible()
   server.mode = 'ok'
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect.poll(() => { const draft = draftOn(server, user.id); return draft ? doneSets(draft.data) : 0 }, {timeout: 20_000}).toBe(3)
+  // Событие «сеть вернулась» повторяется: сразу после перезагрузки оболочка могла ещё не подписаться на него
+  // (подписка ставится после первой отрисовки), и единственное событие терялось бы.
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect.poll(() => { const draft = draftOn(server, user.id); return draft ? doneSets(draft.data) : 0 }, {timeout: 3_000}).toBe(3)
+  }).toPass({timeout: 20_000})
 })
 
 test('ошибка сервера не теряет данные и не дублирует их при повторе', async ({page, server, signedIn}) => {

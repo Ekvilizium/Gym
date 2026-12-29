@@ -5,11 +5,11 @@ import {useApp} from '../data/hooks'
 import {Icon} from '../ui/icons'
 import {isIOS} from './download'
 
-const ReleasesSheet = lazy(() => import('./Releases').then(module => ({default: module.ReleasesSheet})))
+const ReportSheet = lazy(() => import('./Report').then(module => ({default: module.ReportSheet})))
 /** Номер сборки с заметными изменениями. Увеличивается вместе с новой записью в Releases.tsx. */
-export const RELEASE = 300000
+export const RELEASE = 300100
 
-/** «Что нового» показывается один раз и только тем, кто уже пользовался прежней версией. */
+/** Отчёт об обновлении показывается один раз и только тем, кто уже пользовался приложением. */
 export function WhatsNew() {
   const {user, store, verified} = useApp()
   const key = 'gym4:release:' + user.id
@@ -27,7 +27,7 @@ export function WhatsNew() {
     if (verified) void request('release', {release: RELEASE}).catch(() => {})
   }
   if (!open) return null
-  return <Suspense fallback={null}><ReleasesSheet latestOnly onClose={() => { setOpen(false); mark() }}/></Suspense>
+  return <Suspense fallback={null}><ReportSheet onClose={() => { setOpen(false); mark() }}/></Suspense>
 }
 
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as {standalone?: boolean}).standalone === true

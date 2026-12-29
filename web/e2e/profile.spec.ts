@@ -142,17 +142,19 @@ test('удаление аккаунта недоступно без связи �
   expect((await localRecords(page, user.id, 'workout')).length).toBe(36)
 })
 
-test.describe('«Что нового»', () => {
+test.describe('Отчёт об обновлении при входе', () => {
   test('вернувшийся пользователь видит один раз; номер выпуска уходит на сервер', async ({page, server, signedIn}) => {
     await signedIn((fake, account) => { seedDiary(fake, account); setRelease(290000)(fake, account) })
-    const sheet = page.getByRole('dialog', {name: 'Что нового в Gym'})
+    const sheet = page.getByRole('dialog', {name: 'Отчёт об обновлении'})
     await expect(sheet).toBeVisible()
-    await expect(sheet).toContainText('Версия 30.0.0')
-    await expect(sheet).not.toContainText('Версия 29.0.0')              // только последний выпуск
+    await expect(sheet.locator('.report-list > li')).toHaveCount(15)
+    await expect(sheet).toContainText('Уведомление в конце отдыха')     // пункт «Что появилось» раскрыт сразу
+    await sheet.getByRole('button', {name: /Известные ограничения/}).click()
+    await expect(sheet).toContainText('не медицинское измерение')
     expect(server.user('alex@example.com').release).toBe(290000)         // пока не закрыто — не отмечено
     await sheet.getByRole('button', {name: 'Понятно'}).click()
     await expect(sheet).toHaveCount(0)
-    await expect.poll(() => server.user('alex@example.com').release).toBe(300000)
+    await expect.poll(() => server.user('alex@example.com').release).toBe(300100)
     await page.reload()
     await synced(page)
     await expect(page.getByRole('region', {name: 'Тренировка дня'})).toBeVisible()
@@ -169,7 +171,7 @@ test.describe('«Что нового»', () => {
     await signedIn(setRelease(0))
     await expect(page.getByRole('button', {name: /Свободная тренировка|Начать без программы/}).first()).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect.poll(() => server.user('alex@example.com').release).toBe(300000)   // и позже тоже не увидит
+    await expect.poll(() => server.user('alex@example.com').release).toBe(300100)   // и позже тоже не увидит
     await page.reload()
     await synced(page)
     await expect(page.getByRole('dialog')).toHaveCount(0)

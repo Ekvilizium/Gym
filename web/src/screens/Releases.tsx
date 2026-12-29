@@ -5,6 +5,23 @@ export type Release = {build: number; version: string; title: string; sections: 
 // Новые сверху. Номер сборки растёт с каждой опубликованной группой заметок.
 export const releases: Release[] = [
   {
+    build: 300100,
+    version: '30.0.0',
+    title: 'Доводка после перехода',
+    sections: [
+      [
+        'Новое',
+        'Уведомление в конце отдыха приходит, даже когда экран заблокирован. Включается в настройках, работает в приложении с экрана «Домой».',
+        'Отчёт об обновлении: что изменилось в Gym 30 и чем это проверено. Открывается в настройках, в разделе «О приложении».',
+      ],
+      [
+        'Исправления',
+        'Вход через Google работает в приложении, установленном на экран «Домой».',
+        'В настройках кнопки быстрого выбора отдыха больше не накладываются на соседние элементы.',
+      ],
+    ],
+  },
+  {
     build: 300000,
     version: '30.0.0',
     title: 'Gym, собранный заново',
@@ -56,10 +73,10 @@ export const releases: Release[] = [
 ]
 export const unread = (seen: number) => releases.filter(release => release.build > seen)
 
-export function ReleasesSheet({onClose, latestOnly}: {onClose: () => void; latestOnly?: boolean}) {
-  const shown = latestOnly ? releases.slice(0, 1) : releases
-  return <Sheet title={latestOnly ? 'Что нового в Gym' : 'История обновлений'} onClose={onClose}
-    footer={<button className="btn primary wide" onClick={onClose}>{latestOnly ? 'Понятно' : 'Готово'}</button>}>
+export function ReleasesSheet({onClose}: {onClose: () => void}) {
+  const shown = releases
+  return <Sheet title="История обновлений" onClose={onClose}
+    footer={<button className="btn primary wide" onClick={onClose}>Готово</button>}>
     <div className="col gap6">
       {shown.map(release => <article key={release.build}>
         <div className="row gap2"><span className="tag">Версия {release.version}</span></div>

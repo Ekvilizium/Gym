@@ -9,6 +9,7 @@ import {Icon} from '../ui/icons'
 import {Confirm, fmt, fmtDate, NumberField, Row, Seg, Sheet, Switch, toast} from '../ui/kit'
 import {back} from '../ui/router'
 import {ReleasesSheet} from './Releases'
+import {ReportSheet} from './Report'
 import './Settings.css'
 
 const REST_PRESETS = [60, 90, 120, 180]
@@ -137,6 +138,7 @@ export default function Settings() {
   const gyms = usePref('gyms')
   const [gymEditor, setGymEditor] = useState<{index: number | null} | null>(null)
   const [releases, setReleases] = useState(false)
+  const [report, setReport] = useState(false)
   const [checking, setChecking] = useState(false)
   const rest = training.rest ?? 90
   const goal = clamp(training.goal || 3, 1, 14)
@@ -219,6 +221,7 @@ export default function Settings() {
           <div className="section-head"><h2 className="h2">О приложении</h2></div>
           <div className="list">
             <Row icon="info" title={`Gym ${__VERSION__}`} sub={`Сборка ${__BUILD__}`}/>
+            <Row icon="note" title="Отчёт об обновлении" sub="Что изменилось в Gym 30 и чем это проверено" onClick={() => setReport(true)}/>
             <Row icon="history" title="История обновлений" onClick={() => setReleases(true)}/>
             <Row icon="refresh" title={checking ? 'Проверяем…' : 'Проверить обновление'} sub="Загрузить новую версию, если она вышла" onClick={() => { if (!checking) void checkUpdate() }} chevron={false}/>
             <a className="item" href="/models/ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">
@@ -232,5 +235,6 @@ export default function Settings() {
 
     {gymEditor && <GymEditor index={gymEditor.index} onClose={() => setGymEditor(null)}/>}
     {releases && <ReleasesSheet onClose={() => setReleases(false)}/>}
+    {report && <ReportSheet onClose={() => setReport(false)}/>}
   </div>
 }
