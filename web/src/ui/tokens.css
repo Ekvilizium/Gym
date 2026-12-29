@@ -1,0 +1,86 @@
+/* Gym Next — дизайн-токены. Концепция «Блины»: цветовая система взята из международной
+   маркировки дисков (25 красный, 20 синий, 15 жёлтый, 10 зелёный, 5 белый). Эти цвета несут
+   данные; интерфейс вокруг них спокойный. Светлая тема «Мел», тёмная «Резина». */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;
+  src:url("@fontsource-variable/golos-text/files/golos-text-cyrillic-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;
+  src:url("@fontsource-variable/golos-text/files/golos-text-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Sofia Sans Condensed";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-cyrillic-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Sofia Sans Condensed";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  /* Шрифты: Sofia Sans Condensed — числа и заголовки (узкий гротеск, как трафарет на дисках),
+     Golos Text — текст интерфейса (спроектирован под кириллицу). */
+  --font-display:"Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-text:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+
+  /* Типографическая шкала (минимум 13px; основной текст 16px) */
+  --t-caption:13px; --t-small:14px; --t-body:16px; --t-lead:18px;
+  --t-title:22px; --t-head:30px; --t-num:44px; --t-hero:76px;
+
+  /* Сетка отступов: шаг 4 */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px; --s12:48px;
+
+  /* Радиусы: по роли, а не один на всё */
+  --r-chip:6px; --r-control:12px; --r-panel:18px; --r-sheet:26px; --r-full:999px;
+
+  /* Зоны касания */
+  --tap:48px; --tap-lg:60px;
+
+  /* Движение */
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --t-press:110ms; --t-move:220ms; --t-sheet:300ms;
+
+  /* Цвета дисков — постоянны в обеих темах */
+  --plate-25:#D4372E; --plate-20:#2757D6; --plate-15:#EBB410; --plate-10:#2C9A56;
+  --plate-5:#F2F2ED; --plate-2:#3A4046; --plate-1:#9AA3AB;
+
+  --nav-h:64px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+  color-scheme:light;
+}
+
+/* «Мел» */
+:root,[data-theme="light"]{
+  --bg:#ECEEEA; --surface:#FAFBF8; --well:#E0E4DE; --raise:#FFFFFF;
+  --ink:#13171A; --ink-2:#48515A; --ink-3:#6B747C; --line:#D2D7D0; --line-2:#BEC5BD;
+  --action:#1E4FD0; --action-ink:#FFFFFF; --action-soft:#DFE7FB;
+  --good:#1C7F45; --good-soft:#DCEFE2; --gold:#9A6B00; --gold-fill:#EBB410; --gold-soft:#FBF0CC;
+  --bad:#BE2E27; --bad-soft:#F9E1DF;
+  --shadow-sheet:0 -8px 40px rgba(19,23,26,.16); --shadow-pop:0 6px 24px rgba(19,23,26,.14);
+  --scrim:rgba(19,23,26,.44); --theme:#ECEEEA;
+}
+/* «Резина» */
+[data-theme="dark"]{
+  --bg:#0F1316; --surface:#171C20; --well:#20272D; --raise:#1E252B;
+  --ink:#EDF0EA; --ink-2:#AEB7BE; --ink-3:#88929A; --line:#2A323A; --line-2:#3A444D;
+  --action:#6E96FF; --action-ink:#0A1228; --action-soft:#1B2A4F;
+  --good:#52C583; --good-soft:#163524; --gold:#F1C24B; --gold-fill:#EBB410; --gold-soft:#3A2F10;
+  --bad:#F26B62; --bad-soft:#3F1B19;
+  --shadow-sheet:0 -8px 40px rgba(0,0,0,.5); --shadow-pop:0 6px 24px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.6); --theme:#0F1316;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme]){
+    --bg:#0F1316; --surface:#171C20; --well:#20272D; --raise:#1E252B;
+    --ink:#EDF0EA; --ink-2:#AEB7BE; --ink-3:#88929A; --line:#2A323A; --line-2:#3A444D;
+    --action:#6E96FF; --action-ink:#0A1228; --action-soft:#1B2A4F;
+    --good:#52C583; --good-soft:#163524; --gold:#F1C24B; --gold-fill:#EBB410; --gold-soft:#3A2F10;
+    --bad:#F26B62; --bad-soft:#3F1B19;
+    --shadow-sheet:0 -8px 40px rgba(0,0,0,.5); --shadow-pop:0 6px 24px rgba(0,0,0,.45);
+    --scrim:rgba(0,0,0,.6); --theme:#0F1316;
+    color-scheme:dark;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  :root{--t-press:0ms; --t-move:0ms; --t-sheet:0ms}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
