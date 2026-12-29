@@ -1,0 +1,50 @@
+/* Журнал тренировки: обзор идущей, детали завершённой, итог */
+.wv-grid{display:grid;gap:var(--s3)}
+.wv-ex{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.wv-ex .sets .v{white-space:nowrap}
+.wv-ex .sets .v button:disabled{color:inherit}
+.wv-ex .sets .ghost{color:var(--ink-3);font-weight:500}
+.wv-ex .sets tr.cur td{background:color-mix(in srgb,var(--action-soft) 55%,transparent)}
+.wv-ex .sets tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--action)}
+.wv-ex .sets .n{padding-left:6px}
+.wv-info{font-size:var(--t-caption);color:var(--ink-2);white-space:nowrap}
+.wv-info button{min-height:38px;min-width:44px;padding:0 6px;margin-left:-6px;border-radius:8px;text-align:left;font:inherit;color:inherit}
+.wv-info button:active{background:var(--well)}
+.wv-tick{display:inline-grid;place-items:center;width:46px;height:46px;margin-right:-6px;border-radius:50%}
+.wv-pair{box-shadow:inset 3px 0 0 var(--action)}
+.wv-note{white-space:pre-wrap}
+.wv-rec{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.wv-rec .num{font-size:22px;font-weight:700;white-space:nowrap}
+.wv-cmp .num{font-size:20px;font-weight:600}
+.wv-cmp .delta{margin-top:0;min-width:72px;text-align:right}
+
+/* Действия идущей тренировки — всегда под пальцем; плашка «идёт тренировка» здесь дублировала бы их */
+.wv-bar{position:sticky;z-index:10;bottom:calc(var(--nav-h) + var(--safe-b));margin:var(--s6) calc(-1*var(--s4)) 0;padding:var(--s3) var(--s4);
+  background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:var(--s2)}
+.wv-bar .btn{padding:0 var(--s3)}
+.wv-long{display:none}
+.shell:has(.wv-active) .livebar{display:none}
+.has-livebar .page.wv-active{padding-bottom:calc(var(--nav-h) + var(--safe-b) + var(--s4))}
+.page.wv-active{padding-bottom:calc(var(--nav-h) + var(--safe-b) + var(--s4))}
+
+.wv-month-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s2)}
+.wv-month-head b::first-letter{text-transform:uppercase}
+.month button:disabled{color:var(--line-2);cursor:default}
+
+.wv-hero small{font:500 var(--t-title)/1 var(--font-text);color:var(--ink-3);margin-left:8px;letter-spacing:0}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
+
+@media (min-width:600px){
+  .wv-long{display:inline} .wv-short{display:none}
+  .wv-bar .btn{padding:0 var(--s5)}
+}
+@media (min-width:900px){
+  .wv-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto 1fr;grid-template-areas:"main side" "main acts";column-gap:var(--s10)}
+  .wv-main{grid-area:main} .wv-side{grid-area:side} .wv-acts{grid-area:acts}
+  .wv-layout>.wv-main>.section:first-child,.wv-layout>.wv-side>.section:first-child{margin-top:0}
+  .wv-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .wv-side .stats.four{grid-template-columns:repeat(2,1fr)}
+  .wv-side .stats.four .stat:nth-child(odd){padding-left:0;border-left:0}
+  .wv-bar{bottom:0;margin:var(--s8) 0 0;padding:var(--s3) 0;grid-template-columns:auto auto;justify-content:end}
+  .page.wv-active,.has-livebar .page.wv-active{padding-bottom:var(--s8)}
+}

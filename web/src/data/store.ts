@@ -39,6 +39,7 @@ export class Store {
       }
       cursor.onerror = () => reject(cursor.error)
     })
+    store.replayWal()
     return store
   }
   close() { this.db.close(); this.listeners.clear() }
@@ -51,10 +52,44 @@ export class Store {
     for (const listener of [...this.listeners]) listener()
   }
   private persist(ops: {store: StoreName; key: string; value?: unknown}[]) {
-    this.pending = this.pending.then(() => write(this.db, ops)).then(
+    // Транзакция открывается сразу, а не после предыдущих: IndexedDB сам выполняет их в порядке создания.
+    // Так между касанием и началом записи на диск нет ожидания.
+    const job = write(this.db, ops).then(
       () => { this.writeError = null },
       error => { this.writeError = error as Error; this.emit([]) })
-    return this.pending
+    this.pending = Promise.all([this.pending, job]).then(() => {})
+    return job
+  }
+
+  // ── Страховочный журнал ───────────────────────────────────────────────────────────────
+  // Запись в IndexedDB асинхронна: если приложение закрыть или перезагрузить в ту же секунду, транзакция может
+  // не успеть завершиться. Поэтому каждая правка пользователя сначала синхронно кладётся в localStorage и
+  // убирается оттуда, когда IndexedDB подтвердил запись. При открытии уцелевшие правки дочитываются.
+  private wal = new Map<string, Stored | {kind: Kind; id: string; gone: true; at: number}>()
+  private walKey() { return 'gym4:wal:' + this.account }
+  private saveWal() {
+    try {
+      if (!this.wal.size) { localStorage.removeItem(this.walKey()); return }
+      const text = JSON.stringify([...this.wal.values()])
+      if (text.length < 1_500_000) localStorage.setItem(this.walKey(), text)     // большие пачки (импорт) журналом не страхуются
+    } catch { /* нет места или хранилище недоступно — остаётся обычная запись */ }
+  }
+  private replayWal() {
+    let entries: unknown
+    try { entries = JSON.parse(localStorage.getItem(this.walKey()) || '[]') } catch { entries = [] }
+    if (!Array.isArray(entries) || !entries.length) return
+    const ops: {store: StoreName; key: string; value?: unknown}[] = []
+    for (const entry of entries) {
+      if (!entry || typeof entry.kind !== 'string' || typeof entry.id !== 'string') continue
+      const key = keyOf(entry.kind, entry.id), current = this.records.get(key)
+      if (entry.gone) { if (current && (current.at ?? 0) <= entry.at) { this.records.delete(key); ops.push({store: 'records', key}) } continue }
+      if (current && (current.mid === entry.mid || (current.at ?? 0) > (entry.at ?? 0))) continue   // уже на диске или на диске новее
+      // Ревизия берётся с диска: подтверждение сервера могло успеть записаться позже журнала.
+      const restored: Stored = {...entry, rev: Math.max(entry.rev ?? 0, current?.rev ?? 0), dirty: true}
+      this.records.set(key, restored); ops.push({store: 'records', key, value: restored})
+    }
+    this.wal.clear()
+    if (ops.length) void this.persist(ops).then(() => this.saveWal()); else this.saveWal()
   }
   /** Дожидается, пока все правки лягут на диск. */
   flush() { return this.pending }
@@ -88,12 +123,19 @@ export class Store {
       if (previous ? same(previous.data, data) : data === null) continue
       const next: Stored = {kind, id, rev: previous?.rev ?? 0, data: data as Stored['data'], at: Date.now(), dirty: true, mid: crypto.randomUUID()}
       // Запись, созданная и удалённая до первой отправки, серверу не нужна.
-      if (data === null && next.rev === 0) { this.records.delete(key); ops.push({store: 'records' as const, key}) }
-      else { this.records.set(key, next); ops.push({store: 'records' as const, key, value: next}) }
+      if (data === null && next.rev === 0) { this.records.delete(key); ops.push({store: 'records' as const, key}); this.wal.set(key, {kind, id, gone: true, at: next.at!}) }
+      else { this.records.set(key, next); ops.push({store: 'records' as const, key, value: next}); this.wal.set(key, next) }
       kinds.add(kind)
     }
     if (!ops.length) return this.pending
-    const saved = this.persist(ops)
+    this.saveWal()
+    const written = new Map(ops.map(op => [op.key, this.wal.get(op.key)]))
+    const saved = this.persist(ops).then(() => {
+      // Из журнала уходит только то, что не успели изменить ещё раз.
+      if (this.writeError) return                               // диск не принял — правка остаётся в журнале
+      for (const [key, entry] of written) if (this.wal.get(key) === entry) this.wal.delete(key)
+      this.saveWal()
+    })
     this.emit(kinds)
     return saved
   }

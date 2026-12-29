@@ -1,0 +1,6 @@
+/* Настройки */
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);align-items:end}
+.settings-stepper{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:var(--tap)}
+.settings-stepper .num{font-size:28px;font-weight:700;min-width:36px;text-align:center}
+.settings-stepper button[disabled]{opacity:.4;pointer-events:none}
+.settings-gym{text-align:left;min-height:var(--tap);display:flex;flex-direction:column;justify-content:center;border-radius:var(--r-chip)}

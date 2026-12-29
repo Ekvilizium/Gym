@@ -1,6 +1,8 @@
 // Сеанс пользователя: кто вошёл, его локальная база и синхронизация.
 // Приложение открывается с устройства сразу, не дожидаясь сервера: последний вошедший
 // пользователь запоминается, а проверка сессии идёт в фоне. Так тренировка доступна без сети.
+import {adoptLegacy} from './migrate'
+import {plural, toast} from '../ui/kit'
 import {setPersonal} from '../domain/exerciseDatabase'
 import {api, type User} from './api'
 import {deleteDb} from './db'
@@ -32,16 +34,30 @@ function wire(store: Store) {
 }
 
 async function open(user: User, verified: boolean) {
-  if (state.store && state.user?.id === user.id) { set({...state, user, verified: verified || state.verified, error: undefined}); return }
+  if (state.store && state.user?.id === user.id) {
+    const was = state.verified
+    set({...state, user, verified: verified || was, error: undefined})
+    localStorage.setItem(REMEMBER, JSON.stringify(user))
+    if (verified && !was) void state.sync?.run()          // вход подтверждён заново — досылаем накопленное
+    return
+  }
   state.sync?.stop(); state.store?.close()
   const store = await Store.open(user.id)
   wire(store)
   const sync = new Sync(store, api)
+  let adopted = false
   sync.subscribe(() => {
+    // После первой успешной сверки с сервером переносим дневник версии 29, если он есть.
+    if (!adopted && sync.getStatus().state === 'synced') {
+      adopted = true
+      void adoptLegacy(store, user.id).then(count => { if (count) toast(`Перенесено из прежней версии: ${count} ${plural(count, 'тренировка', 'тренировки', 'тренировок')}`) }).catch(() => {})
+    }
     // Сервер сообщил, что сессия закончилась: дневник остаётся на устройстве, но нужен повторный вход.
     if (sync.getStatus().state === 'expired' && state.verified) set({...state, verified: false})
   })
   localStorage.setItem(REMEMBER, JSON.stringify(user))
+  // Просим браузер не вытеснять дневник при нехватке места (на iPhone действует для установленного приложения).
+  void navigator.storage?.persist?.().catch(() => {})
   set({phase: 'ready', user, store, sync, verified})
   if (verified) void sync.run()
 }
@@ -81,7 +97,10 @@ export async function signOut({wipe = false} = {}) {
   try { await api.logout() } catch { /* офлайн: cookie истечёт сама, локально выходим в любом случае */ }
   state.sync?.stop(); await state.store?.flush(); state.store?.close()
   localStorage.removeItem(REMEMBER)
-  if (wipe && account) await deleteDb(account)
+  if (wipe && account) {
+    await deleteDb(account)
+    try { localStorage.removeItem('gym4:wal:' + account) } catch { /* не критично */ }
+  }
   setPersonal([])
   set({phase: 'guest', verified: false})
 }

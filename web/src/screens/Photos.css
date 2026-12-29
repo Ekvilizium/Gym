@@ -1,0 +1,14 @@
+/* Фото прогресса */
+.photos-month::first-letter{text-transform:uppercase}
+.photos-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;background:var(--well);color:var(--ink-3);text-align:center;padding:var(--s2)}
+.photos-ph small{font-size:var(--t-caption);line-height:1.2}
+.photos .photos-ph small{font-size:12px}
+.compare .photos-ph{position:absolute;inset:0}
+.photos-view{display:grid;place-items:center;min-height:240px;border-radius:var(--r-panel);overflow:hidden;background:var(--well)}
+.photos-view img{width:100%;max-height:62dvh;object-fit:contain}
+.photos-view .photos-ph{min-height:240px}
+.photos-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+.photos-side{position:absolute;top:10px;left:10px;padding:2px 8px;border-radius:var(--r-chip);background:rgba(0,0,0,.6);color:#fff;font-size:var(--t-caption);font-weight:600;pointer-events:none}
+.photos-side.right{left:auto;right:10px}
+.compare:has(input:focus-visible){outline:3px solid var(--action);outline-offset:2px}
+@media (min-width:700px){.compare{max-width:480px;margin-left:auto;margin-right:auto}}

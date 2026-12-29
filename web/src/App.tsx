@@ -1,10 +1,13 @@
 import {Component, lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode} from 'react'
+import {applyUpdate, useUpdateReady} from './data/update'
 import {activeWorkout} from './data/actions'
+import {askStart} from './data/intent'
 import {AppContext, useApp, usePref, useSession, useSync, type App as AppValue} from './data/hooks'
 import {useRest} from './data/rest'
 import {recheck} from './data/session'
 import {setsDone, setsTotal} from './domain/metrics'
 import Auth, {GoogleButton} from './screens/Auth'
+import {InstallHint, WhatsNew} from './screens/Welcome'
 import {Icon, type IconName} from './ui/icons'
 import {fmtClock, Sheet, Toasts} from './ui/kit'
 import {go, useRoute} from './ui/router'
@@ -87,7 +90,7 @@ function LiveBar() {
 function Shell({children, tab, hasLive}: {children: ReactNode; tab: number; hasLive: boolean}) {
   const {user} = useApp()
   const startLabel = hasLive ? 'Продолжить тренировку' : 'Начать тренировку'
-  const start = () => go(hasLive ? '/live' : '/?start=1')
+  const start = () => { if (hasLive) go('/live'); else { askStart(); go('/') } }
   return <div className={'shell' + (hasLive ? ' has-livebar' : '')}>
     <aside className="rail">
       <div className="rail-brand"><Icon name="barbell" size={28}/>GYM</div>
@@ -165,13 +168,33 @@ function Screens() {
   return <Shell tab={tab} hasLive={hasLive}>
     <div className="grow">
       {!verified && online && <Reauth/>}
+      <UpdateBanner/>
+      {head === '' && <InstallHint/>}
       {content}
+      <WhatsNew/>
     </div>
   </Shell>
 }
 
+// Новая версия уже скачана: перезагрузка только по нажатию, чтобы не оборвать тренировку.
+function UpdateBanner() {
+  const ready = useUpdateReady()
+  const [hidden, setHidden] = useState(false)
+  if (!ready || hidden) return null
+  return <div className="banner info update-banner" role="status">
+    <Icon name="refresh" size={20}/>
+    <div className="grow">Доступна новая версия Gym. Записанные подходы сохранятся.</div>
+    <button className="btn sm primary" onClick={applyUpdate}>Обновить</button>
+    <button className="icon-btn" aria-label="Позже" onClick={() => setHidden(true)}><Icon name="close" size={18}/></button>
+  </div>
+}
+
 function ThemeSync() {
   const appearance = usePref('appearance')
+  const status = useSync()
+  const {verified} = useApp()
+  // Состояние сохранения на корневом элементе: его видят стили и автотесты на любом экране.
+  useEffect(() => { document.documentElement.dataset.sync = verified ? status.state : 'expired' }, [status.state, verified])
   useEffect(() => {
     const theme = appearance.theme
     if (theme === 'light' || theme === 'dark') { document.documentElement.dataset.theme = theme; localStorage.setItem('gym4:theme', theme) }

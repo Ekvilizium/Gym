@@ -14,9 +14,15 @@ window.addEventListener('hashchange', () => { current = parse(); listeners.forEa
 
 export const useRoute = () => useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => current)
 export const getRoute = () => current
-export function go(path: string, {replace = false} = {}) {
+/** Страж перехода: экран с несохранёнными правками может задержать уход (вернув false) и спросить пользователя.
+    Затем он сам вызывает go(path, {force: true}). Одновременно действует один страж. */
+let guard: ((path: string) => boolean) | null = null
+export function setGuard(next: ((path: string) => boolean) | null) { guard = next }
+
+export function go(path: string, {replace = false, force = false} = {}) {
   const target = '#' + (path.startsWith('/') ? path : '/' + path)
   if (location.hash === target) return
+  if (!force && guard && !guard(path)) return
   if (replace) history.replaceState(null, '', target)
   else history.pushState(null, '', target)
   current = parse()

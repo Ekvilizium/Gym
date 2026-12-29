@@ -1,0 +1,73 @@
+/* Экраны аналитики: Progress, ExerciseStats, History, Insights. Только токены, префикс stats-. */
+
+/* Подходы в строке истории */
+.stats-sets{display:flex;flex-wrap:wrap;gap:6px}
+.stats-set{display:inline-flex;flex-direction:column;justify-content:center;min-height:40px;padding:3px 10px;border-radius:var(--r-chip);background:var(--well);line-height:1.15}
+.stats-set b{font:600 17px/1.15 var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats-set small{font-size:var(--t-caption);color:var(--ink-3);white-space:nowrap}
+.stats-set.warm{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.stats-set.warm b{color:var(--ink-2)}
+
+/* Строка-кнопка из нескольких строк (запись упражнения, день календаря) */
+.stats-entry{display:flex;flex-direction:column;align-items:stretch;gap:var(--s2);width:100%;padding:var(--s3) var(--s4);text-align:left;min-height:60px}
+button.stats-entry:active{background:var(--well)}
+@media (hover:hover){button.stats-entry:hover{background:color-mix(in srgb,var(--well) 55%,transparent)}}
+
+/* Значение справа в строке списка */
+.stats-value{font:700 22px/1.1 var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;flex:none}
+.stats-value small{display:block;font:500 var(--t-caption)/1.3 var(--font-text);color:var(--ink-3)}
+
+/* Тепловая карта: фиксированная высота клетки, чтобы на широком экране не раздувалась */
+.stats-heat{max-width:420px}
+.stats-legend{display:flex;align-items:center;gap:6px;font-size:var(--t-caption);color:var(--ink-3)}
+.stats-legend i{width:12px;height:12px;border-radius:3px;background:var(--well)}
+.stats-legend i.l1{background:color-mix(in srgb,var(--action) 35%,var(--well))}
+.stats-legend i.l2{background:color-mix(in srgb,var(--action) 65%,var(--well))}
+.stats-legend i.l3{background:var(--action)}
+
+/* Таблицы: сравнение периодов, повторы по весу, кардио */
+.stats-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.stats-table th{font-size:var(--t-caption);font-weight:500;color:var(--ink-3);text-align:right;padding:0 0 6px 12px;white-space:nowrap}
+.stats-table th:first-child,.stats-table td:first-child{text-align:left;padding-left:0}
+.stats-table td{height:44px;border-top:1px solid var(--line);text-align:right;padding-left:12px;font:600 19px var(--font-display);white-space:nowrap}
+.stats-table td:first-child{font:400 var(--t-small)/1.3 var(--font-text);color:var(--ink-2);white-space:normal}
+.stats-table td small{font:500 var(--t-caption) var(--font-text);color:var(--ink-3);margin-left:3px}
+.stats-table .up{color:var(--good)} .stats-table .dn{color:var(--bad)}
+
+/* Плотная сетка пар «вес → повторы» */
+.stats-pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--s2)}
+.stats-pairs div{padding:8px 10px;border-radius:var(--r-chip);background:var(--well)}
+.stats-pairs b{display:block;font:700 20px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.stats-pairs span{font-size:var(--t-caption);color:var(--ink-3)}
+
+/* Фильтры в ряд на широком экране */
+.stats-filters{display:grid;gap:var(--s3)}
+@media (min-width:600px){.stats-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.stats-filters.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Заголовок месяца в истории */
+.stats-month{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin:var(--s6) 0 var(--s2)}
+.stats-month:first-child{margin-top:0}
+.stats-month h2::first-letter{text-transform:uppercase}
+
+/* Календарь: панель не шире удобного для сетки */
+.stats-cal{max-width:520px}
+.stats-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s3)}
+.stats-cal-nav h2::first-letter{text-transform:uppercase}
+.stats-dots{display:flex;flex-wrap:wrap;gap:var(--s4);font-size:var(--t-caption);color:var(--ink-3)}
+.stats-dots span{display:inline-flex;align-items:center;gap:6px}
+.stats-dots i{width:8px;height:8px;border-radius:50%}
+.stats-dots .done{background:var(--plate-20)} .stats-dots .draft{background:var(--gold-fill)} .stats-dots .planned{box-shadow:0 0 0 1.5px var(--ink-3)}
+
+/* Цель недели */
+.stats-goal{display:flex;align-items:center;gap:var(--s4)}
+.stats-stepper{display:flex;align-items:center;gap:var(--s2)}
+.stats-stepper b{min-width:34px;text-align:center;font:700 26px/1 var(--font-display);font-variant-numeric:tabular-nums}
+
+/* История: фильтр и итоги сбоку на широком экране */
+.stats-history{display:grid;gap:var(--s6)}
+.stats-history>*{min-width:0}
+@media (min-width:900px){
+  .stats-history{grid-template-columns:320px minmax(0,1fr);gap:var(--s10);align-items:start}
+  .stats-history aside{position:sticky;top:var(--s8)}
+}
+.stats-cap::first-letter{text-transform:uppercase}

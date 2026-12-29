@@ -1,0 +1,17 @@
+/* Карта нагрузки по мышцам */
+.muscles-modes{overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--s4));padding:0 var(--s4)}
+.muscles-modes::-webkit-scrollbar{display:none}
+.muscles-modes .seg{grid-auto-columns:minmax(max-content,1fr);min-width:100%;width:max-content}
+.muscles-modes .seg button{padding:0 var(--s3)}
+.muscles-row{display:block;width:100%;min-height:var(--tap);padding:7px var(--s4);text-align:left;transition:background var(--t-press)}
+.muscles-row:active{background:var(--well)}
+.muscles-row[aria-pressed="true"]{background:var(--gold-soft)}
+.muscles-row .hbar{grid-template-columns:104px 1fr 76px}
+.muscles-row .hbar .num{font-size:17px;white-space:nowrap}
+.muscles-parts .hbar{grid-template-columns:minmax(0,190px) 1fr 44px}
+.muscles-pick{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--tap);margin-top:var(--s2)}
+.muscles-facts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5) var(--s4)}
+@media (min-width:900px){
+  .muscles-modes{margin:0;padding:0}
+  .muscles-model{position:sticky;top:var(--s6)}
+}

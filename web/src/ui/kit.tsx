@@ -46,15 +46,23 @@ export function haptic(pattern: number | number[] = 10) {
 }
 
 // ── Лист (нижняя панель на телефоне, диалог на широком экране) ─────────────────────────
+const sheetStack: object[] = []
+
 export function Sheet({title, onClose, children, footer, full, tools}: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; full?: boolean; tools?: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const label = useId()
+  // onClose держим в ref: эффект выполняется один раз, фокус не перехватывается при каждой перерисовке.
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
+    const token = {}
+    sheetStack.push(token)
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.stopPropagation(); onClose() }
+      if (sheetStack[sheetStack.length - 1] !== token) return          // реагирует только верхний лист
+      if (event.key === 'Escape') { event.stopImmediatePropagation(); close.current() }
       if (event.key !== 'Tab' || !ref.current) return
       const nodes = ref.current.querySelectorAll<HTMLElement>('button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')
       if (!nodes.length) return
@@ -66,8 +74,11 @@ export function Sheet({title, onClose, children, footer, full, tools}: {
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     ref.current?.focus()
-    return () => { document.removeEventListener('keydown', key, true); document.body.style.overflow = overflow; previous?.focus?.() }
-  }, [onClose])
+    return () => {
+      sheetStack.splice(sheetStack.indexOf(token), 1)
+      document.removeEventListener('keydown', key, true); document.body.style.overflow = overflow; previous?.focus?.()
+    }
+  }, [])
   return createPortal(
     <div className="scrim" onPointerDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className={'sheet' + (full ? ' full' : '')} role="dialog" aria-modal="true" aria-labelledby={label} ref={ref} tabIndex={-1}>
@@ -221,11 +232,25 @@ const niceMax = (value: number) => {
   return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 2.5 ? 2.5 : unit <= 5 ? 5 : 10) * power
 }
 /** Линейный график с выбором точки касанием. Ось Y начинается не с нуля, чтобы видеть динамику. */
+/** Ширина контейнера: графики рисуются в реальных пикселях, поэтому текст не растягивается на широком экране. */
+function useWidth<T extends Element>(fallback = 340) {
+  const [node, ref] = useState<T | null>(null)
+  const [width, setWidth] = useState(fallback)
+  useEffect(() => {
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(entries => { const w = Math.round(entries[0].contentRect.width); if (w > 0) setWidth(w) })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [node])
+  return [ref, width] as const
+}
+
 export function LineChart({points, unit = '', height = 180, format = fmt}: {points: Point[]; unit?: string; height?: number; format?: (n: number) => string}) {
   const [active, setActive] = useState<number | null>(null)
   const ref = useRef<SVGSVGElement>(null)
+  const [box, W] = useWidth<HTMLDivElement>()
   if (!points.length) return <p className="caption" style={{padding: '24px 0'}}>Пока нет данных для графика.</p>
-  const W = 340, H = height, L = 8, R = 8, T = 14, B = 24
+  const H = height, L = 8, R = 8, T = 14, B = 24
   const ys = points.map(p => p.y)
   const lo = Math.min(...ys), hi = Math.max(...ys)
   const pad = (hi - lo || hi || 1) * 0.18
@@ -241,7 +266,7 @@ export function LineChart({points, unit = '', height = 180, format = fmt}: {poin
     setActive(best)
   }
   const shown = active ?? points.length - 1
-  return <div>
+  return <div ref={box}>
     <div className="chart-tip">
       <span><b className="num" style={{fontSize: 26, color: 'var(--ink)'}}>{format(points[shown].y)}</b> {unit}{points[shown].mark && <span className="tag gold" style={{marginLeft: 8}}>рекорд</span>}</span>
       <span>{points[shown].label || fmtDate(points[shown].x)}</span>
@@ -263,12 +288,14 @@ export function LineChart({points, unit = '', height = 180, format = fmt}: {poin
 /** Столбцы по периодам; последний столбец — текущий период. */
 export function BarChart({bars, unit = '', height = 150, format = fmt0}: {bars: {label: string; value: number; title?: string}[]; unit?: string; height?: number; format?: (n: number) => string}) {
   const [active, setActive] = useState<number | null>(null)
+  const [box, W] = useWidth<HTMLDivElement>()
   if (!bars.some(b => b.value > 0)) return <p className="caption" style={{padding: '24px 0'}}>Пока нет данных для графика.</p>
-  const W = 340, H = height, B = 22, T = 6
+  const H = height, B = 22, T = 6
+  const every = Math.max(1, Math.ceil((bars.length * 58) / W))            // подпись занимает около 58px
   const max = niceMax(Math.max(...bars.map(b => b.value)))
-  const slot = W / bars.length, width = Math.min(26, slot * 0.66)
+  const slot = W / bars.length, width = Math.min(34, slot * 0.66)
   const shown = active ?? bars.length - 1
-  return <div>
+  return <div ref={box}>
     <div className="chart-tip"><span><b className="num" style={{fontSize: 26, color: 'var(--ink)'}}>{format(bars[shown].value)}</b> {unit}</span><span>{bars[shown].title || bars[shown].label}</span></div>
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Столбчатый график, ${bars.length} периодов`}>
       <line className="grid" x1={0} x2={W} y1={H - B} y2={H - B}/>
@@ -277,7 +304,7 @@ export function BarChart({bars, unit = '', height = 150, format = fmt0}: {bars: 
         return <g key={i} onPointerEnter={() => setActive(i)} onPointerDown={() => setActive(i)} onPointerLeave={() => setActive(null)}>
           <rect x={i * slot} y={0} width={slot} height={H} fill="transparent"/>
           <rect className={'bar' + (i === shown ? ' on' : '')} x={i * slot + (slot - width) / 2} y={H - B - h} width={width} height={h} rx={3}/>
-          {(bars.length <= 8 || i % Math.ceil(bars.length / 6) === 0 || i === bars.length - 1) && <text x={i * slot + slot / 2} y={H - 5} textAnchor="middle">{bar.label}</text>}
+          {(bars.length - 1 - i) % every === 0 && <text x={i * slot + slot / 2} y={H - 5} textAnchor="middle">{bar.label}</text>}
         </g>
       })}
     </svg>

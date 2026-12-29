@@ -1,0 +1,9 @@
+[Unit]
+Description=Gym backup (database and photos)
+Requires=gym-db.service
+After=gym-db.service
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=%h/gym-host/bin/gym-backup

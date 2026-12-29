@@ -20,3 +20,5 @@
 dist/
 node_modules/
 site/
+e2e-results/
+playwright-report/

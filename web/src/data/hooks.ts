@@ -39,7 +39,8 @@ export function useSync() {
 /** Все тренировки с идентификаторами — основа аналитики. */
 export function useWorkouts(): Finished[] {
   const list = useList('workout')
-  return useMemo(() => list.map(({id, data}) => ({...data, id})), [list])
+  // Копии версии 29 (ещё не перенесённые) в списки не попадают.
+  return useMemo(() => list.filter(({data}) => Array.isArray(data.items)).map(({id, data}) => ({...data, id})), [list])
 }
 export function usePlans() {
   const list = useList('plan')

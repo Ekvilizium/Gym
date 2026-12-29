@@ -67,7 +67,7 @@ export function ExerciseList({items, render}: {items: CatalogItem[]; render: (it
     observer.observe(node)
     return () => observer.disconnect()
   }, [items, limit])
-  if (!items.length) return <Empty icon="search" title="Ничего не найдено" text="Попробуй другое название или сними фильтры. Своё упражнение можно добавить в разделе «Программы → Упражнения»."/>
+  if (!items.length) return <Empty icon="search" title="Ничего не найдено" text="Попробуй другое название или сними фильтры. Своё упражнение можно добавить в разделе «Программы → Библиотека упражнений»."/>
   return <>
     <div className="plain-list">{items.slice(0, limit).map(render)}</div>
     {limit < items.length && <div ref={sentinel} style={{height: 1}}/>}

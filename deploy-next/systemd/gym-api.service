@@ -1,0 +1,25 @@
+[Unit]
+Description=Gym API
+After=gym-db.service
+Wants=gym-db.service
+StartLimitIntervalSec=120
+StartLimitBurst=10
+[Service]
+WorkingDirectory=%h/gym-host/current/server
+# google.env: GOOGLE_CLIENT_ID=... (права 600, в репозиторий не попадает)
+EnvironmentFile=%h/gym-host/api/google.env
+EnvironmentFile=-%h/gym-host/current/release.env
+Environment=NODE_ENV=production
+Environment=GYM_MEDIA_DIR=%h/gym-host/media
+ExecStart=%h/gym-host/node-v22.24.0-linux-x64/bin/node --disable-warning=ExperimentalWarning src/index.ts
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/gym-host/media
+MemoryMax=300M
+UMask=0077
+[Install]
+WantedBy=default.target

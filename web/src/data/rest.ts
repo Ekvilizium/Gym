@@ -30,28 +30,47 @@ function writeRest(account: string, value: Rest | null) {
 }
 export const remaining = (end: number, now = Date.now()) => Math.max(0, Math.ceil((end - now) / 1000))
 
-export const startRest = (account: string, workout: string, seconds: number) =>
+export const startRest = (account: string, workout: string, seconds: number) => {
+  primeSound()
   writeRest(account, seconds > 0 ? {end: Date.now() + seconds * 1000, total: seconds, workout} : null)
+}
 export const stopRest = (account: string) => writeRest(account, null)
 export function adjustRest(account: string, delta: number) {
   const rest = read(account)
   if (!rest) return
+  primeSound()
   const end = Math.max(Date.now(), rest.end + delta * 1000)
   writeRest(account, {...rest, end, total: Math.max(rest.total + delta, 1), fired: false})
 }
 export const getRest = read
 
-/** Сигнал конца отдыха: короткий звук и вибрация. Работает, пока вкладка активна. */
+// Звук. Safari на iPhone разрешает звук только после касания, поэтому общий аудиоконтекст создаётся и
+// «будится» в момент, когда пользователь запускает или сдвигает отдых; сам сигнал потом играет без касания.
+// Вибрации в Safari нет вовсе; беззвучный режим iPhone глушит и этот сигнал — поэтому конец отдыха всегда виден на экране.
+let audio: AudioContext | null = null
+export function primeSound() {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext
+    if (!Ctx) return
+    audio ??= new Ctx()
+    if (audio.state !== 'running') void audio.resume().catch(() => {})
+  } catch { /* звук недоступен */ }
+}
+
+/** Сигнал конца отдыха: два коротких тона и вибрация (где она есть). Работает, пока приложение на экране. */
 function signal() {
   try { navigator.vibrate?.([200, 100, 200]) } catch { /* нет вибрации */ }
   try {
-    const Ctx = window.AudioContext || (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext
-    const ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain()
-    osc.frequency.value = 660; gain.gain.setValueAtTime(0.0001, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3)
-    osc.connect(gain).connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.32)
-    osc.onended = () => void ctx.close()
+    primeSound()
+    const ctx = audio
+    if (!ctx || ctx.state !== 'running') return
+    for (const [at, hz] of [[0, 660], [0.22, 880]] as const) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + at
+      osc.frequency.value = hz; gain.gain.setValueAtTime(0.0001, t)
+      gain.gain.exponentialRampToValueAtTime(0.3, t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+      osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t + 0.2)
+    }
   } catch { /* звук заблокирован браузером */ }
 }
 

@@ -1,0 +1,7 @@
+/* Замеры тела */
+.body-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+.body-latest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s5) var(--s4)}
+@media (min-width:600px){.body-latest{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.body-cell{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:var(--tap);padding:var(--s2) var(--s3);margin:0 calc(-1*var(--s3));border-radius:var(--r-control)}
+.body-cell[aria-pressed="true"]{background:var(--surface)}
+.body-cell .stat-label{margin-top:6px}

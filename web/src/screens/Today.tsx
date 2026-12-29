@@ -1,4 +1,5 @@
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useMemo, useState, useRef} from 'react'
+import {askStart, onStart, takeStart} from '../data/intent'
 import {SyncBadge} from '../App'
 import {activePlan, deleteWorkout, editWorkout, startWorkout} from '../data/actions'
 import {useApp, useList, usePlans, usePref, useRecord, useWorkouts} from '../data/hooks'
@@ -103,13 +104,15 @@ export default function Today() {
   const finished = useMemo(() => finishedOnly(workouts), [workouts])
   const doneToday = finished.filter(w => w.date === date)
 
-  // Кнопка «+» в навигации: продолжить, начать предложенную или открыть выбор.
+  // Кнопка «+» в навигации и ярлык приложения: продолжить начатую или открыть выбор тренировки.
+  const hasDraft = useRef(false)
+  hasDraft.current = !!draft
   useEffect(() => {
-    if (route.query.get('start') !== '1') return
-    go('/', {replace: true})
-    if (draft) go('/live')
-    else setChooser(true)
-  }, [route.query, draft])
+    const act = () => { if (!takeStart()) return; if (hasDraft.current) go('/live'); else setChooser(true) }
+    if (route.query.get('start') === '1') { askStart(); go('/', {replace: true}) }
+    act()
+    return onStart(act)
+  }, [route.query])
 
   const week = useMemo(() => {
     const start = weekStart(date)

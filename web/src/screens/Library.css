@@ -1,0 +1,11 @@
+/* Библиотека упражнений */
+.library-photos{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.library-photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-control);background:var(--well)}
+.library-facts{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);font-size:var(--t-small)}
+.library-facts dt{color:var(--ink-3)}
+.library-facts dd{font-weight:500}
+@media (min-width:900px){
+  .library-cols{display:grid;grid-template-columns:340px minmax(0,1fr);gap:var(--s10);align-items:start}
+  .library-side{position:sticky;top:var(--s8)}
+  .library-side .chips{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+}
