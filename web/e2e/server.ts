@@ -38,6 +38,8 @@ export class FakeServer {
   }
   expire(account: string) { for (const [token, owner] of this.sessions) if (owner === account) this.sessions.delete(token) }
 
+  /** Запросы напоминаний об окончании отдыха, как их прислал клиент. */
+  reminders: {id: string; in: number | null; subscription?: {endpoint: string}; title?: string; body?: string}[] = []
   /** Токен, отложенный сервером после возврата от Google переадресацией. */
   pending?: string
   async attach(context: BrowserContext) {
@@ -75,6 +77,8 @@ export class FakeServer {
       return json({user: this.user(credential.email)})
     }
     if (!user) return json({error: 'Нужен вход.'}, 401)
+    if (name === 'push/key') return json({key: 'BPtest'})
+    if (name === 'push/remind') { this.reminders.push(request.postDataJSON()); return json({scheduled: true}) }
     if (name === 'logout') { this.sessions.delete(token!); return json({ok: true}) }
     if (name === 'sessions') return json({sessions: [...this.sessions].filter(([, owner]) => owner === user.id).map(([id], i) => ({id: 'session-' + i, agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari', created_at: new Date().toISOString(), seen_at: new Date().toISOString(), current: id === token}))})
     if (name === 'sessions/revoke') { let revoked = 0; for (const [id, owner] of this.sessions) if (owner === user.id && id !== token) { this.sessions.delete(id); revoked++ } return json({revoked}) }

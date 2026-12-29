@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {setPref, useApp, usePref} from '../data/hooks'
+import {disablePush, enablePush, usePushState} from '../data/push'
 import {equipmentLabels} from '../domain/exerciseDatabase'
 import {isDate} from '../domain/legacy'
 import {baseGym, phase} from '../domain/planning'
@@ -11,6 +12,27 @@ import {ReleasesSheet} from './Releases'
 import './Settings.css'
 
 const REST_PRESETS = [60, 90, 120, 180]
+
+/** Уведомление об окончании отдыха — единственный сигнал, который доходит до заблокированного iPhone. */
+function PushRow() {
+  const state = usePushState()
+  const [busy, setBusy] = useState(false)
+  if (state === 'unsupported') return null
+  const sub = state === 'install' ? 'Работает в приложении с экрана «Домой»: «Поделиться» → «На экран „Домой“»'
+    : state === 'denied' ? 'Уведомления запрещены. Разреши их для Gym в настройках телефона'
+    : 'Приходит, когда отдых закончился, даже если экран заблокирован. В беззвучном режиме — вибрация'
+  const change = async (on: boolean) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (!on) await disablePush()
+      else if (await enablePush() !== 'on') toast('Уведомления не разрешены. Включить их можно в настройках телефона.')
+    } catch (error) { toast(error instanceof Error && error.message ? error.message : 'Не удалось включить уведомления. Проверь интернет.') }
+    setBusy(false)
+  }
+  return <Row title="Уведомление в конце отдыха" sub={sub}
+    right={state === 'install' || state === 'denied' ? undefined : <Switch label="Уведомление в конце отдыха" checked={state === 'on'} onChange={on => void change(on)}/>}/>
+}
 const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5]
 const MODES: [OrderMode, string, string][] = [
   ['legacy', 'По дням недели с пропуском', 'Предлагается день, назначенный на сегодня. Пропущенный день сам не возвращается — его можно выбрать вручную.'],
@@ -166,6 +188,7 @@ export default function Settings() {
           <p className="caption mt2">От 10 до 300 секунд. Для отдельного упражнения отдых можно задать в программе.</p>
           <div className="list mt4">
             <Row title="Сигнал в конце отдыха" sub="Звук и вибрация, когда пора к следующему подходу" right={<Switch label="Сигнал в конце отдыха" checked={training.signal !== false} onChange={signal => train({signal})}/>}/>
+            <PushRow/>
             <Row title="Не гасить экран" sub="Во время тренировки экран остаётся включённым" right={<Switch label="Не гасить экран во время тренировки" checked={training.keepAwake !== false} onChange={keepAwake => train({keepAwake})}/>}/>
             <Row title="Подсказывать рабочий вес" sub="Ориентир по прошлой тренировке: когда прибавить, а когда остаться" right={<Switch label="Подсказывать рабочий вес" checked={training.auto !== false} onChange={auto => train({auto})}/>}/>
           </div>

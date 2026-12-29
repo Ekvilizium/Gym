@@ -1,6 +1,7 @@
 // Таймер отдыха. Хранится время окончания, а не «сколько осталось»: после блокировки экрана,
 // сворачивания или перезагрузки страницы остаток пересчитывается от часов устройства.
 import {useEffect, useSyncExternalStore} from 'react'
+import {remindRest} from './push'
 
 export type Rest = {end: number; total: number; workout: string; fired?: boolean}
 const KEY = (account: string) => 'gym4:rest:' + account
@@ -30,17 +31,25 @@ function writeRest(account: string, value: Rest | null) {
 }
 export const remaining = (end: number, now = Date.now()) => Math.max(0, Math.ceil((end - now) / 1000))
 
-export const startRest = (account: string, workout: string, seconds: number) => {
+export const startRest = (account: string, workout: string, seconds: number, hint?: string) => {
   primeSound()
-  writeRest(account, seconds > 0 ? {end: Date.now() + seconds * 1000, total: seconds, workout} : null)
+  const end = Date.now() + seconds * 1000
+  writeRest(account, seconds > 0 ? {end, total: seconds, workout} : null)
+  // Сигнал на заблокированный экран отправит сервер (если уведомления включены на этом устройстве).
+  remindRest(seconds > 0 ? end : null, hint)
 }
-export const stopRest = (account: string) => writeRest(account, null)
+export const stopRest = (account: string) => {
+  const running = read(account)
+  writeRest(account, null)
+  if (running && !running.fired && running.end > Date.now()) remindRest(null)
+}
 export function adjustRest(account: string, delta: number) {
   const rest = read(account)
   if (!rest) return
   primeSound()
   const end = Math.max(Date.now(), rest.end + delta * 1000)
   writeRest(account, {...rest, end, total: Math.max(rest.total + delta, 1), fired: false})
+  remindRest(end > Date.now() ? end : null)
 }
 export const getRest = read
 

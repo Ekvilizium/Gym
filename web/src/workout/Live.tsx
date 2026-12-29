@@ -227,7 +227,7 @@ export default function Live() {
     // В суперсете между упражнениями пары отдыха нет — он идёт после раунда.
     const withinPair = next && item.superset && after[next[0]].superset === item.superset && next[0] !== i && next[1] === s
     const seconds = withinPair ? 0 : item.rest ?? training.rest ?? 90
-    if (next && seconds) startRest(user.id, workout.id, seconds); else stopRest(user.id)
+    if (next && seconds) startRest(user.id, workout.id, seconds, `${after[next[0]].name} — подход ${next[1] + 1}`); else stopRest(user.id)
     const isRecord = !isTimed && !isAssisted && kind !== 'warmup' && prior.weight > 0 && values.weight! > prior.weight
     const was = valid
     setCursor(next || valid)

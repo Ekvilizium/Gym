@@ -8,6 +8,8 @@ StartLimitBurst=10
 WorkingDirectory=%h/gym-host/current/server
 # google.env: GOOGLE_CLIENT_ID=... (права 600, в репозиторий не попадает)
 EnvironmentFile=%h/gym-host/api/google.env
+# push.env: GYM_VAPID_PUBLIC / GYM_VAPID_PRIVATE — ключи уведомлений (права 600, в репозиторий не попадают)
+EnvironmentFile=-%h/gym-host/api/push.env
 EnvironmentFile=-%h/gym-host/current/release.env
 Environment=NODE_ENV=production
 Environment=GYM_MEDIA_DIR=%h/gym-host/media

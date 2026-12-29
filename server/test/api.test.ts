@@ -11,14 +11,15 @@ import {config} from '../src/config.ts'
 import {migrate} from '../src/migrate.ts'
 
 const mediaDir = mkdtempSync(join(tmpdir(), 'gym-media-'))
-const settings = {...config, testVerifier: true, googleClientId: '', mediaDir, mediaQuotaBytes: 3000}
+const settings = {...config, testVerifier: true, googleClientId: '', mediaDir, mediaQuotaBytes: 3000, vapidPublic: 'test-public', vapidPrivate: 'test-private'}
+const pushed: {endpoint: string; payload: {title: string; body: string; tag: string}}[] = []
 let app: Awaited<ReturnType<typeof buildApp>>
 const admin = new pg.Client({host: config.dbSocket, database: config.dbName})
 
 before(async () => {
   await migrate({log: () => {}})
   await admin.connect()
-  app = await buildApp(settings)
+  app = await buildApp(settings, {pushSend: async (sub, payload) => { pushed.push({endpoint: sub.endpoint, payload: JSON.parse(payload)}) }})
 })
 after(async () => { await app.close(); await admin.end(); rmSync(mediaDir, {recursive: true, force: true}) })
 
@@ -268,4 +269,39 @@ test('представление app.sets раскладывает подход�
   await push(a, 0, [{mid: randomUUID(), kind: 'workout', id: 'v', base: 0, data: workout('2026-12-05', 92.5)}])
   const {rows} = await admin.query('select exercise, weight, reps, done from app.sets where owner_id = $1', [a.id])
   assert.deepEqual(rows, [{exercise: 'Жим штанги лёжа', weight: '92.5', reps: '8', done: true}])
+})
+
+test('напоминание об окончании отдыха: ставится, заменяется, снимается; чужие адреса не принимаются', async () => {
+  const jar = await signIn('push-user')
+  const subscription = {endpoint: 'https://web.push.apple.com/QGk-test', keys: {p256dh: 'p'.repeat(87), auth: 'a'.repeat(22)}}
+  const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
+  assert.equal((await call('push/key', {}, jar)).body.key, 'test-public')
+  assert.equal((await call('push/key')).status, 401)
+  assert.equal((await call('push/remind', {id: 'rest', in: 100, subscription})).status, 401)
+
+  // Поставили и сдвинули: приходит одно уведомление — по последнему времени.
+  pushed.length = 0
+  assert.equal((await call('push/remind', {id: 'rest', in: 5000, subscription}, jar)).body.scheduled, true)
+  assert.equal((await call('push/remind', {id: 'rest', in: 150, subscription, title: 'Отдых закончился', body: 'Жим штанги лёжа — подход 2'}, jar)).body.scheduled, true)
+  await wait(400)
+  assert.deepEqual(pushed, [{endpoint: subscription.endpoint, payload: {title: 'Отдых закончился', body: 'Жим штанги лёжа — подход 2', tag: 'rest'}}])
+
+  // Отдых пропущен — уведомление не приходит.
+  pushed.length = 0
+  await call('push/remind', {id: 'rest', in: 150, subscription}, jar)
+  assert.equal((await call('push/remind', {id: 'rest', in: null}, jar)).body.cancelled, true)
+  await wait(400)
+  assert.equal(pushed.length, 0)
+
+  // Сервер не ходит по произвольным адресам: только известные службы уведомлений, только https, без порта.
+  for (const endpoint of ['https://evil.example/hook', 'http://web.push.apple.com/x', 'https://127.0.0.1/x', 'https://web.push.apple.com:8443/x', 'https://push.apple.com.evil.example/x'])
+    assert.equal((await call('push/remind', {id: 'rest', in: 100, subscription: {...subscription, endpoint}}, jar)).status, 400, endpoint)
+  // Слишком далёкое время, мусор вместо времени и некорректное имя отклоняются.
+  assert.equal((await call('push/remind', {id: 'rest', in: 3 * 3600_000, subscription}, jar)).status, 400)
+  assert.equal((await call('push/remind', {id: 'rest', in: 'скоро', subscription}, jar)).status, 400)
+  assert.equal((await call('push/remind', {id: '../x', in: 100, subscription}, jar)).status, 400)
+  // Не больше четырёх одновременных напоминаний на аккаунт.
+  for (const id of ['a', 'b', 'c', 'd']) assert.equal((await call('push/remind', {id, in: 60_000, subscription}, jar)).body.scheduled, true)
+  assert.equal((await call('push/remind', {id: 'e', in: 60_000, subscription}, jar)).body.scheduled, false)
+  for (const id of ['a', 'b', 'c', 'd']) await call('push/remind', {id, in: null}, jar)
 })

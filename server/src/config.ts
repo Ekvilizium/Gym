@@ -20,5 +20,9 @@ export const config = {
   // Только для автотестов: подмена проверки Google-токена. В production переменная не задаётся,
   // а index.ts отказывается стартовать с ней при NODE_ENV=production.
   testVerifier: env.GYM_TEST_VERIFIER === '1',
+  // Ключи Web Push (VAPID). Без них уведомления об окончании отдыха отключены. Файл ~/gym-host/api/push.env, права 600.
+  vapidPublic: env.GYM_VAPID_PUBLIC || '',
+  vapidPrivate: env.GYM_VAPID_PRIVATE || '',
+  vapidSubject: env.GYM_VAPID_SUBJECT || 'https://gymforme.duckdns.org',
 }
 export type Config = typeof config

@@ -8,6 +8,7 @@ import {createReadStream} from 'node:fs'
 import {mkdir, rename, rm, stat, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import type {Config} from './config.ts'
+import {createPush, MAX_DELAY, validSubscription, type Subscription} from './push.ts'
 import {isUuid, parseChange, type Change} from './validate.ts'
 
 const COOKIE = '__Host-gym'
@@ -33,8 +34,9 @@ export function sniff(buf: Buffer) {
   return null
 }
 
-export async function buildApp(config: Config) {
+export async function buildApp(config: Config, hooks: {pushSend?: (sub: Subscription, payload: string) => Promise<unknown>} = {}) {
   const db = new pg.Pool({host: config.dbSocket, database: config.dbName, user: config.dbUser, max: 8})
+  const push = createPush({publicKey: config.vapidPublic, privateKey: config.vapidPrivate, subject: config.vapidSubject}, hooks.pushSend)
   db.on('error', error => console.error('db', (error as {code?: string}).code))
 
   const app = Fastify({trustProxy: '127.0.0.1', bodyLimit: 2 * 1024 * 1024, logger: false})
@@ -179,6 +181,22 @@ export async function buildApp(config: Config) {
     reply.clearCookie(CHALLENGE, cookieOptions)
     reply.setCookie(COOKIE, token, {...cookieOptions, maxAge: config.sessionDays * 86400})
     return {user}
+  })
+
+  // ── Напоминание об окончании отдыха ──────────────────────────────────────────────────
+  app.post('/api/push/key', {preHandler: authed}, async () => ({key: push.key}))
+  // {id, in, subscription, title, body} — поставить через `in` миллисекунд; {id, in: null} — снять (отдых пропущен).
+  // Передаётся остаток, а не момент времени: часы телефона и сервера могут расходиться.
+  app.post('/api/push/remind', {preHandler: authed, bodyLimit: 4096, config: {rateLimit: {max: 120, timeWindow: 60_000}}}, async (request, reply) => {
+    const body = request.body as {id?: unknown; in?: unknown; subscription?: unknown; title?: unknown; body?: unknown} | null
+    const id = typeof body?.id === 'string' && /^[\w-]{1,40}$/.test(body.id) ? body.id : ''
+    if (!id) return reply.code(400).send({error: 'Некорректный запрос.'})
+    if (body!.in === null) return {scheduled: false, cancelled: push.cancel(request.user!.id, id)}
+    const delay = body!.in
+    if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0 || delay > MAX_DELAY || !validSubscription(body!.subscription))
+      return reply.code(400).send({error: 'Некорректный запрос.'})
+    const text = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : fallback)
+    return {scheduled: push.remind(request.user!.id, id, Date.now() + delay, body!.subscription, {title: text(body!.title, 'Отдых закончился'), body: text(body!.body, 'Пора к следующему подходу')})}
   })
 
   app.post('/api/me', async request => ({user: (await currentUser(request)) ?? null}))
@@ -337,7 +355,7 @@ export async function buildApp(config: Config) {
     void db.query('delete from auth.sessions where expires <= now()').catch(() => {})
   }, 3_600_000)
   sweep.unref()
-  app.addHook('onClose', async () => { clearInterval(sweep); await db.end() })
+  app.addHook('onClose', async () => { clearInterval(sweep); push.close(); await db.end() })
   await db.query('select 1')
   return app
 }

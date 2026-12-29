@@ -146,3 +146,19 @@ test('залы: добавить, изменить, выбрать, удалит
   expect(saved.list[0].name).not.toBe('Подвал')
   expect(saved.current).toBe(0)
 })
+
+test('уведомление в конце отдыха: в Safari на iPhone — подсказка об установке, с поддержкой — переключатель', async ({page, signedIn, browserName}) => {
+  // Безголовый Chromium всегда отвечает «запрещено»; для проверки переключателя разрешение ещё не спрошено.
+  if (browserName === 'chromium') await page.addInitScript(() => { Object.defineProperty(Notification, 'permission', {get: () => 'default'}) })
+  await signedIn(seedPlan)
+  await open(page, '/settings')
+  const row = page.locator('.item, .row, li, div').filter({hasText: /^Уведомление в конце отдыха/}).last()
+  await expect(row).toBeVisible()
+  if (browserName === 'webkit') {
+    // Движок Safari вне установленного приложения уведомлений не даёт: объясняем, что сделать.
+    await expect(row).toContainText('с экрана «Домой»')
+    await expect(page.getByRole('switch', {name: 'Уведомление в конце отдыха'})).toHaveCount(0)
+  } else {
+    await expect(page.getByRole('switch', {name: 'Уведомление в конце отдыха'})).toHaveAttribute('aria-checked', 'false')
+  }
+})

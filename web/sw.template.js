@@ -31,6 +31,23 @@ self.addEventListener('activate', event => {
   })())
 })
 
+// Уведомление об окончании отдыха. iPhone требует показать уведомление на каждое полученное сообщение.
+self.addEventListener('push', event => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch { /* пустое сообщение */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'Отдых закончился', {
+    body: data.body || 'Пора к следующему подходу', tag: data.tag || 'rest', renotify: true, icon: '/icon-192.png', badge: '/icon-192.png',
+  }))
+})
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true})
+    if (windows.length) return windows[0].focus()
+    return self.clients.openWindow('/')
+  })())
+})
+
 self.addEventListener('message', event => {
   if (event.data === 'update') void self.skipWaiting()
 })

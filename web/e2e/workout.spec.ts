@@ -326,3 +326,45 @@ test('в суперсете подходы чередуются, отдых — 
   expect(draft.items[1].superset).toBe(draft.items[0].superset)
   expect(draft.items.map(item => item.sets.filter(set => set.done).length)).toEqual([1, 1, 0, 0])
 })
+
+test('уведомление об отдыхе: серверу уходит время окончания, сдвиг его меняет, пропуск — снимает', async ({page, server, signedIn}) => {
+  // Подписка устройства подменена: настоящая требует службы уведомлений Apple или Google.
+  await page.addInitScript(() => {
+    localStorage.setItem('gym4:push', '1')
+    const w = window as unknown as Record<string, unknown>
+    w.PushManager ??= class {}
+    w.Notification = Object.assign(function () {}, {permission: 'granted', requestPermission: async () => 'granted'})
+    const registration = {getNotifications: async () => [], pushManager: {getSubscription: async () => ({toJSON: () => ({endpoint: 'https://web.push.apple.com/device-1', keys: {p256dh: 'p', auth: 'a'}})})}}
+    Object.defineProperty(navigator.serviceWorker, 'ready', {get: () => Promise.resolve(registration)})
+  })
+  await signedIn(seedDiary)
+  await page.getByRole('region', {name: 'Тренировка дня'}).getByRole('button', {name: 'Начать тренировку'}).click()
+  await page.getByRole('button', {name: 'Записать подход'}).click()
+  await expect.poll(() => server.reminders.length).toBe(1)
+  const first = server.reminders[0]
+  expect(first.id).toBe('rest')
+  expect(first.subscription!.endpoint).toBe('https://web.push.apple.com/device-1')
+  expect(first.title).toBe('Отдых закончился')
+  expect(first.body).toBe('Жим штанги лёжа — подход 2')
+  // Уходит остаток отдыха в миллисекундах (отдых в тестовом дневнике — 90 секунд), а не время по часам телефона.
+  expect(first.in!).toBeGreaterThan(85_000)
+  expect(first.in!).toBeLessThanOrEqual(90_000)
+
+  await page.getByRole('button', {name: 'Плюс 30 секунд'}).click()
+  await expect.poll(() => server.reminders.length).toBe(2)
+  expect(server.reminders[1].in!).toBeGreaterThan(110_000)
+  expect(server.reminders[1].in!).toBeLessThanOrEqual(120_000)
+
+  await page.getByRole('button', {name: 'Убрать таймер'}).click()
+  await expect.poll(() => server.reminders.length).toBe(3)
+  expect(server.reminders[2]).toEqual({id: 'rest', in: null})
+})
+
+test('без включённых уведомлений серверу про отдых ничего не уходит', async ({page, server, signedIn}) => {
+  await signedIn(seedDiary)
+  await page.getByRole('region', {name: 'Тренировка дня'}).getByRole('button', {name: 'Начать тренировку'}).click()
+  await page.getByRole('button', {name: 'Записать подход'}).click()
+  await expect(page.locator('.rest')).toBeVisible()
+  await page.getByRole('button', {name: 'Убрать таймер'}).click()
+  expect(server.reminders).toEqual([])
+})
