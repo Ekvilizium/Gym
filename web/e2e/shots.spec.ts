@@ -45,6 +45,15 @@ for (const [width, height] of sizes) for (const theme of (process.env.THEMES || 
       await page.screenshot({path: `${out}/live-rest-${tag}.png`})
     }
     await context.close()
+    if (!only || only.includes('auth')) {
+      // Экран входа — отдельный гость без сессии.
+      const guest = await browser.newContext({viewport: {width, height}, deviceScaleFactor: width < 700 ? 2 : 1, locale: 'ru-RU', colorScheme: theme as 'light' | 'dark', baseURL: ORIGIN, serviceWorkers: 'block'})
+      await new FakeServer().attach(guest)
+      const door = await guest.newPage()
+      await door.goto('/'); await door.locator('.auth').waitFor(); await door.waitForTimeout(500)
+      await door.screenshot({path: `${out}/auth-${tag}.png`})
+      await guest.close()
+    }
     if (problems.length) console.log(`\n[${tag}]\n` + [...new Set(problems)].join('\n'))
   })
 }

@@ -52,8 +52,8 @@ img,svg{display:block;max-width:100%}
 .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3)}
 .section-head a,.section-head button{font-size:var(--t-small);font-weight:600;color:var(--action);min-height:32px}
 
-.nav{position:fixed;z-index:20;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--surface) 94%,transparent);
-  backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid var(--line);
+/* Панель непрозрачная: цифры под ней не должны просвечивать сквозь подписи вкладок */
+.nav{position:fixed;z-index:20;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);
   padding:0 max(var(--s2),var(--safe-r)) var(--safe-b) max(var(--s2),var(--safe-l))}
 .nav-inner{display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;max-width:560px;margin:0 auto;height:var(--nav-h)}
 .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:100%;color:var(--ink-3);
@@ -430,3 +430,5 @@ button.item:active,a.item:active{background:var(--well)}
 /* В режиме подхода уведомление не закрывает кнопки шапки */
 .live .toasts{left:56px;right:56px}
 .live .toast{padding-left:var(--s3);font-size:var(--t-small)}
+/* Узкий телефон: вкладки переключателя по ширине подписи, а не равные — длинные подписи не обрезаются */
+@media (max-width:430px){.seg{grid-auto-columns:auto}.seg button{padding:0 6px;letter-spacing:-.01em}}

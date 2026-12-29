@@ -4,3 +4,4 @@
 .settings-stepper .num{font-size:28px;font-weight:700;min-width:36px;text-align:center}
 .settings-stepper button[disabled]{opacity:.4;pointer-events:none}
 .settings-gym{text-align:left;min-height:var(--tap);display:flex;flex-direction:column;justify-content:center;border-radius:var(--r-chip)}
+@media (max-width:359px){.settings-grid{grid-template-columns:1fr}}
