@@ -9,7 +9,11 @@ export default defineConfig({
   server: {port: 5180, proxy: {'/api': 'http://127.0.0.1:18444'}},
   build: {
     target: 'es2022',
-    rollupOptions: {output: {manualChunks: {react: ['react', 'react-dom']}}},
+    rollupOptions: {output: {manualChunks(id) {
+      if (id.includes('catalog.json')) return 'catalog'
+      if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react'
+      if (id.includes('node_modules/three')) return 'three'
+    }}},
   },
   test: {environment: 'node', include: ['src/**/*.test.ts']},
 })

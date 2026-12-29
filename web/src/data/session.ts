@@ -1,0 +1,87 @@
+// Сеанс пользователя: кто вошёл, его локальная база и синхронизация.
+// Приложение открывается с устройства сразу, не дожидаясь сервера: последний вошедший
+// пользователь запоминается, а проверка сессии идёт в фоне. Так тренировка доступна без сети.
+import {setPersonal} from '../domain/exerciseDatabase'
+import {api, type User} from './api'
+import {deleteDb} from './db'
+import {Store} from './store'
+import {ApiError, Sync} from './sync'
+
+const REMEMBER = 'gym4:user'
+export type Phase = 'loading' | 'guest' | 'ready'
+export type Session = {phase: Phase; user?: User; store?: Store; sync?: Sync; error?: string; verified: boolean}
+
+let state: Session = {phase: 'loading', verified: false}
+const listeners = new Set<() => void>()
+const set = (next: Session) => { state = next; for (const listener of [...listeners]) listener() }
+export const subscribeSession = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+export const getSession = () => state
+
+function remembered(): User | undefined {
+  try {
+    const user = JSON.parse(localStorage.getItem(REMEMBER) || 'null')
+    return user && typeof user.id === 'string' && typeof user.email === 'string' ? user : undefined
+  } catch { return undefined }
+}
+
+function wire(store: Store) {
+  const refresh = () => setPersonal(store.list('exercise').map(({id, data}) => ({id, ...data})))
+  refresh()
+  let seen = store.list('exercise')
+  store.subscribe(() => { const next = store.list('exercise'); if (next !== seen) { seen = next; refresh() } })
+}
+
+async function open(user: User, verified: boolean) {
+  if (state.store && state.user?.id === user.id) { set({...state, user, verified: verified || state.verified, error: undefined}); return }
+  state.sync?.stop(); state.store?.close()
+  const store = await Store.open(user.id)
+  wire(store)
+  const sync = new Sync(store, api)
+  sync.subscribe(() => {
+    // Сервер сообщил, что сессия закончилась: дневник остаётся на устройстве, но нужен повторный вход.
+    if (sync.getStatus().state === 'expired' && state.verified) set({...state, verified: false})
+  })
+  localStorage.setItem(REMEMBER, JSON.stringify(user))
+  set({phase: 'ready', user, store, sync, verified})
+  if (verified) void sync.run()
+}
+
+export async function startSession() {
+  const cached = remembered()
+  if (cached) await open(cached, false).catch(() => {})
+  try {
+    const user = await api.me()
+    if (user) await open(user, true)
+    else if (cached) set({...state, verified: false})   // сессия истекла: показываем дневник и просим войти
+    else set({phase: 'guest', verified: false})
+  } catch (error) {
+    // Нет сети или сервер недоступен. С локальной базой работаем дальше, без неё — экран входа.
+    if (!cached) set({phase: 'guest', verified: false, error: error instanceof ApiError ? error.message : 'Нет связи с сервером. Проверь интернет.'})
+  }
+}
+
+export async function signIn(credential: string) {
+  const user = await api.google(credential)
+  await open(user, true)
+}
+
+/** Повторная проверка сессии — при возвращении в приложение и появлении сети. */
+export async function recheck() {
+  if (state.phase !== 'ready') return
+  try {
+    const user = await api.me()
+    if (user && user.id === state.user?.id) { if (!state.verified) set({...state, verified: true}); void state.sync?.run() }
+    else if (user) await open(user, true)
+    else set({...state, verified: false})
+  } catch { /* офлайн — остаёмся как есть */ }
+}
+
+export async function signOut({wipe = false} = {}) {
+  const account = state.user?.id
+  try { await api.logout() } catch { /* офлайн: cookie истечёт сама, локально выходим в любом случае */ }
+  state.sync?.stop(); await state.store?.flush(); state.store?.close()
+  localStorage.removeItem(REMEMBER)
+  if (wipe && account) await deleteDb(account)
+  setPersonal([])
+  set({phase: 'guest', verified: false})
+}
