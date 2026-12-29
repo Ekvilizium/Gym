@@ -5,9 +5,13 @@ import {plateColor} from '../ui/kit'
 
 declare global {
   interface Window { google?: {accounts: {id: {
-    initialize(options: {client_id: string; nonce: string; callback: (response: {credential?: string}) => void; use_fedcm_for_prompt?: boolean; ux_mode?: string}): void
+    initialize(options: {client_id: string; nonce: string; callback: (response: {credential?: string}) => void; use_fedcm_for_prompt?: boolean; ux_mode?: string; login_uri?: string}): void
     renderButton(element: HTMLElement, options: Record<string, unknown>): void
   }}} }
+}
+/** Приложение запущено с экрана «Домой» (отдельное окно без адресной строки). */
+export const standalone = () => {
+  try { return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?: boolean}).standalone === true } catch { return false }
 }
 let script: Promise<void> | undefined
 const loadGoogle = () => script ||= new Promise<void>((resolve, reject) => {
@@ -39,6 +43,9 @@ export function GoogleButton({onError}: {onError: (message: string) => void}) {
         if (!alive || !slot.current || !window.google) return
         window.google.accounts.id.initialize({
           client_id: config.clientId, nonce: config.nonce,
+          // В приложении, установленном на экран «Домой», всплывающее окно Google не может вернуть ответ странице.
+          // Там вход идёт переадресацией: Google возвращает токен серверу, сервер — обратно в приложение.
+          ...(standalone() ? {ux_mode: 'redirect', login_uri: location.origin + '/api/google/redirect'} : {}),
           callback: response => {
             if (!response.credential) return onError('Google не вернул подтверждение. Попробуй ещё раз.')
             signIn(response.credential).catch(error => onError(error instanceof Error ? error.message : 'Не удалось войти.'))

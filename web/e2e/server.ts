@@ -38,6 +38,8 @@ export class FakeServer {
   }
   expire(account: string) { for (const [token, owner] of this.sessions) if (owner === account) this.sessions.delete(token) }
 
+  /** Токен, отложенный сервером после возврата от Google переадресацией. */
+  pending?: string
   async attach(context: BrowserContext) {
     // Кнопка Google: настоящий скрипт недоступен в тестах, подменяем его на границе сети.
     await context.route('https://accounts.google.com/**', route => route.fulfill({contentType: 'text/javascript', body: `
@@ -63,7 +65,11 @@ export class FakeServer {
     if (name === 'config') return json({configured: true, clientId: 'test-client', nonce: 'nonce-1'})
     if (name === 'me') return json({user: user ?? null})
     if (name === 'google') {
-      const credential = JSON.parse(request.postDataJSON().credential)
+      // Без токена в теле — подтверждение входа, вернувшегося переадресацией: токен «лежит в cookie» (поле pending).
+      const raw = request.postDataJSON().credential ?? this.pending
+      this.pending = undefined
+      if (!raw) return json({error: 'Google не подтвердил вход. Обнови страницу и попробуй ещё раз.'}, 401)
+      const credential = JSON.parse(raw)
       if (credential.nonce !== 'nonce-1') return json({error: 'Вход не подтверждён.'}, 401)
       await this.login(context, credential.email, url.origin)
       return json({user: this.user(credential.email)})

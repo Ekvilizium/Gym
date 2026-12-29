@@ -73,6 +73,18 @@ export async function startSession() {
   }
   const cached = remembered()
   if (cached) await open(cached, false).catch(() => {})
+  // Возврат от Google после входа переадресацией (приложение на экране «Домой»): сервер отложил токен в cookie,
+  // здесь он подтверждается. Метка убирается из адреса сразу, чтобы перезагрузка не повторяла попытку.
+  let returned = ''
+  try {
+    returned = new URLSearchParams(location.search).get('signin') || ''
+    if (returned) history.replaceState(history.state, '', location.pathname + location.hash)
+  } catch { /* адрес недоступен */ }
+  if (returned === '1') {
+    try { await open(await api.google(), true); return }
+    catch (error) { if (!cached) { set({phase: 'guest', verified: false, error: error instanceof ApiError ? error.message : 'Не удалось завершить вход. Попробуй ещё раз.'}); return } }
+  }
+  if (returned === 'failed' && !cached) { set({phase: 'guest', verified: false, error: 'Google не подтвердил вход. Попробуй ещё раз.'}); return }
   try {
     const user = await api.me()
     if (user) await open(user, true)

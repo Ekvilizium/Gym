@@ -18,7 +18,8 @@ export async function request<T = unknown>(route: string, body: object = {}, sig
 export const api: Api & {
   me(): Promise<User | null>
   config(): Promise<{configured: boolean; clientId?: string; nonce?: string}>
-  google(credential: string): Promise<User>
+  /** Без аргумента — подтверждение входа, вернувшегося переадресацией: токен лежит в cookie у сервера. */
+  google(credential?: string): Promise<User>
   logout(): Promise<void>
 } = {
   sync: (body, signal) => request<SyncResponse>('sync', body, signal),
@@ -29,7 +30,7 @@ export const api: Api & {
   },
   me: async () => (await request<{user: User | null}>('me')).user,
   config: () => request('config'),
-  google: async credential => (await request<{user: User}>('google', {credential})).user,
+  google: async credential => (await request<{user: User}>('google', credential ? {credential} : {})).user,
   logout: async () => { await request('logout') },
 }
 export const mediaUrl = (id: string) => '/api/media/' + id

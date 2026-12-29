@@ -12,6 +12,10 @@ import {isUuid, parseChange, type Change} from './validate.ts'
 
 const COOKIE = '__Host-gym'
 const CHALLENGE = '__Host-gym-challenge'
+// Токен Google, пришедший переадресацией (вход в приложении, установленном на экран «Домой»). Живёт две минуты,
+// скрипту недоступен; сессией становится только после проверки nonce в /api/google.
+const PENDING = '__Host-gym-pending'
+const REDIRECT = '/api/google/redirect'
 const PAGE = 500
 const digest = (value: string | undefined) => createHash('sha256').update(value || '').digest('hex')
 
@@ -36,6 +40,7 @@ export async function buildApp(config: Config) {
   const app = Fastify({trustProxy: '127.0.0.1', bodyLimit: 2 * 1024 * 1024, logger: false})
   await app.register(cookie)
   await app.register(rateLimit, {max: 240, timeWindow: 60_000})
+  app.addContentTypeParser('application/x-www-form-urlencoded', {parseAs: 'string', bodyLimit: 16384}, (_request, body, done) => done(null, body))
   app.addContentTypeParser(['image/jpeg', 'image/png', 'image/webp'], {parseAs: 'buffer', bodyLimit: 8 * 1024 * 1024},
     (_request, body, done) => done(null, body))
 
@@ -79,6 +84,12 @@ export async function buildApp(config: Config) {
     reply.header('Cache-Control', 'no-store')
     reply.header('X-Content-Type-Options', 'nosniff')
     const origin = request.headers.origin
+    // Единственный запрос, который по замыслу приходит с чужой страницы, — возврат от Google после выбора аккаунта.
+    // Он ничего не меняет в данных: только откладывает токен до проверки (см. обработчик).
+    if (request.method === 'POST' && request.url.split('?')[0] === REDIRECT) {
+      if (origin && origin !== 'https://accounts.google.com' && origin !== 'null' && origin !== 'https://' + request.headers.host) return reply.code(403).send({error: 'Доступ запрещён.'})
+      return
+    }
     if (origin && origin !== 'https://' + request.headers.host && !(config.testVerifier && origin === 'http://' + request.headers.host))
       return reply.code(403).send({error: 'Доступ запрещён.'})
     // CSRF: изменяющие запросы обязаны нести заголовок, который нельзя поставить из чужой формы.
@@ -132,10 +143,28 @@ export async function buildApp(config: Config) {
     return {configured: true, clientId: config.googleClientId, nonce: digest(seed)}
   })
 
+  // Возврат от Google в режиме переадресации (форма application/x-www-form-urlencoded: credential, g_csrf_token).
+  // Сессия здесь не создаётся: токен кладётся в короткую HttpOnly-cookie, а приложение после загрузки подтверждает
+  // вход обычным /api/google, где токен сверяется с одноразовым nonce этой вкладки. Чужой токен, подброшенный
+  // с посторонней страницы, эту сверку не пройдёт.
+  app.post(REDIRECT, strict, async (request, reply) => {
+    const form = new URLSearchParams(typeof request.body === 'string' ? request.body : '')
+    const credential = form.get('credential') || ''
+    const sent = request.cookies.g_csrf_token
+    const fail = () => reply.redirect('/?signin=failed', 303)
+    if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(credential) && !config.testVerifier) return fail()
+    if (!credential || credential.length > 3500) return fail()
+    if (sent && sent !== form.get('g_csrf_token')) return fail()
+    reply.setCookie(PENDING, credential, {...cookieOptions, maxAge: 120})
+    return reply.redirect('/?signin=1', 303)
+  })
+
   app.post('/api/google', strict, async (request, reply) => {
     const deny = () => reply.code(401).send({error: 'Google не подтвердил вход. Обнови страницу и попробуй ещё раз.'})
     const seed = request.cookies[CHALLENGE]
-    const credential = (request.body as {credential?: unknown} | null)?.credential
+    const pending = request.cookies[PENDING]
+    if (pending) reply.clearCookie(PENDING, cookieOptions)
+    const credential = (request.body as {credential?: unknown} | null)?.credential ?? pending
     if (!seed || typeof credential !== 'string') return deny()
     const identity = await verify(credential, digest(seed))
     if (!identity) return deny()

@@ -56,6 +56,39 @@ test('вход: неверный nonce и отсутствие челлендж�
   assert.equal((await call('google', {credential: '{}'})).status, 401)
 })
 
+test('вход переадресацией: токен от Google откладывается и становится сессией только после сверки nonce', async () => {
+  const form = (fields: Record<string, string>, headers: Record<string, string> = {}) => app.inject({method: 'POST', url: '/api/google/redirect',
+    headers: {host: 'gym.test', 'content-type': 'application/x-www-form-urlencoded', origin: 'https://accounts.google.com', ...headers}, payload: new URLSearchParams(fields).toString()})
+  const start = await call('config')
+  const credential = JSON.stringify({sub: 'redirected', email: 'r@example.com', nonce: start.body.nonce})
+  // Возврат от Google: без заголовка X-Gym и с чужим Origin — это единственный такой маршрут.
+  const back = await form({credential, g_csrf_token: 't1'}, {cookie: 'g_csrf_token=t1'})
+  assert.equal(back.statusCode, 303)
+  assert.equal(back.headers.location, '/?signin=1')
+  const pending = back.cookies.find(c => c.name === '__Host-gym-pending')!
+  assert.ok(pending.httpOnly && pending.secure && pending.sameSite === 'Lax' && pending.maxAge === 120)
+  assert.ok(!back.cookies.some(c => c.name === '__Host-gym'), 'сессия на этом шаге не создаётся')
+  // Приложение подтверждает вход без токена в теле: он берётся из отложенной cookie и сверяется с nonce вкладки.
+  const jar = cookies(start.raw) + '; ' + cookies(back)
+  const done = await app.inject({method: 'POST', url: '/api/google', headers: {...base, cookie: jar}, payload: '{}'})
+  assert.equal(done.statusCode, 200)
+  assert.equal(done.json().user.email, 'r@example.com')
+  assert.ok(done.cookies.some(c => c.name === '__Host-gym' && c.value))
+  assert.ok(done.cookies.some(c => c.name === '__Host-gym-pending' && !c.value), 'отложенный токен одноразовый')
+
+  // Подброшенный токен (nonce чужой вкладки) сессией не становится.
+  const victim = await call('config')
+  const planted = await form({credential: JSON.stringify({sub: 'attacker', email: 'a@example.com', nonce: 'attacker-nonce'})})
+  const refused = await app.inject({method: 'POST', url: '/api/google', headers: {...base, cookie: cookies(victim.raw) + '; ' + cookies(planted)}, payload: '{}'})
+  assert.equal(refused.statusCode, 401)
+  // Несовпадение g_csrf_token, пустой токен и посторонний источник отклоняются.
+  assert.equal((await form({credential, g_csrf_token: 'a'}, {cookie: 'g_csrf_token=b'})).headers.location, '/?signin=failed')
+  assert.equal((await form({})).headers.location, '/?signin=failed')
+  assert.equal((await form({credential}, {origin: 'https://evil.example'})).statusCode, 403)
+  // Остальные маршруты по-прежнему закрыты для чужих страниц.
+  assert.equal((await app.inject({method: 'POST', url: '/api/google', headers: {host: 'gym.test', 'content-type': 'application/x-www-form-urlencoded', origin: 'https://accounts.google.com'}, payload: 'credential=x'})).statusCode, 403)
+})
+
 test('сессия: cookie защищена, идентификатор пользователя стабилен между входами', async () => {
   const start = await call('config')
   const done = await app.inject({method: 'POST', url: '/api/google', headers: {...base, cookie: cookies(start.raw)},

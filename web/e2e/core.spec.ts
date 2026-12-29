@@ -10,6 +10,39 @@ test('гость видит экран входа и входит через Goo
   expect(server.users.has('alex@example.com')).toBe(true)
 })
 
+test('приложение с экрана «Домой» входит переадресацией: кнопка настроена на возврат через сервер', async ({page, server: _server}) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', {value: true}) })
+  await page.goto('/')
+  await expect(page.locator('[data-test=google]')).toBeVisible()
+  const options = await page.evaluate(() => (window as unknown as {__gis: {ux_mode?: string; login_uri?: string}}).__gis)
+  expect(options.ux_mode).toBe('redirect')
+  expect(options.login_uri).toBe(new URL('/api/google/redirect', page.url()).href)
+})
+
+test('в браузере вход остаётся всплывающим окном', async ({page, server: _server}) => {
+  await page.goto('/')
+  await expect(page.locator('[data-test=google]')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as {__gis: {ux_mode?: string}}).__gis.ux_mode)).toBeUndefined()
+})
+
+test('возврат от Google переадресацией завершает вход, метка из адреса убирается', async ({page, server}) => {
+  server.pending = JSON.stringify({sub: 'sub-alex@example.com', email: 'alex@example.com', nonce: 'nonce-1'})
+  await page.goto('/?signin=1')
+  await expect(page.locator('html[data-sync]')).toBeAttached()
+  expect(new URL(page.url()).search).toBe('')
+  expect(server.sessions.size).toBe(1)
+  await page.reload()                                                 // перезагрузка не повторяет подтверждение
+  await expect(page.locator('html[data-sync]')).toBeAttached()
+})
+
+test('неудачный возврат от Google показывает причину и оставляет экран входа', async ({page, server}) => {
+  await page.goto('/?signin=1')                                       // у сервера нет отложенного токена
+  await expect(page.getByRole('alert')).toContainText('Google не подтвердил вход')
+  await page.goto('/?signin=failed')
+  await expect(page.getByRole('alert')).toContainText('Google не подтвердил вход')
+  expect(server.sessions.size).toBe(0)
+})
+
 test('сессия не подменяется: чужой nonce отклоняется', async ({page, server}) => {
   await page.addInitScript(() => { Object.defineProperty(window, '__gis', {set(v) { v.nonce = 'forged'; Object.defineProperty(window, '__gis', {value: v, writable: true}) }, configurable: true}) })
   await page.goto('/')
