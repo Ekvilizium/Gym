@@ -53,5 +53,6 @@ cd server && npm ci && npx tsc --noEmit && bash test/run.sh   # временны
   в PostgreSQL — `FORCE ROW LEVEL SECURITY`.
 - **Обновление не перезагружает страницу само.** Service worker ждёт нажатия «Обновить» (`web/sw.template.js`).
 - **`/api/*` не кешируется** ни браузером, ни service worker.
-- **iPhone:** нет Vibration API; звук только после касания (`primeSound`); файлы отдаются через «Поделиться»;
+- **iPhone:** нет Vibration API; звук только после касания (`primeSound`) и не при заблокированном экране — туда сигнал
+  отдыха идёт системным уведомлением с сервера (`server/src/push.ts`, `web/src/data/push.ts`); файлы отдаются через «Поделиться»;
   поля ввода ≥ 16 px; проверять в проекте `webkit-phone`.

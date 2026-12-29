@@ -16,6 +16,7 @@
   backups/                         копии базы и фото, 14 суток
   logs/                            журнал доступа Caddy (ротация 5 × 10 МБ)
   api/google.env                   GOOGLE_CLIENT_ID (права 600, вне репозитория)
+  api/push.env                     ключи уведомлений GYM_VAPID_PUBLIC / GYM_VAPID_PRIVATE (права 600, вне репозитория)
   db/                              кластер PostgreSQL 16 (только unix-сокет)
 ```
 
@@ -69,6 +70,7 @@ systemctl --user daemon-reload
 | `GYM_VERSION` | id релиза | `release.env` (создаётся сборкой) |
 | `GYM_MEDIA_DIR` | `~/gym-host/media` | unit |
 | `GYM_MEDIA_QUOTA_MB` | квота фото на аккаунт, по умолчанию 500 | необязательно |
+| `GYM_VAPID_PUBLIC`, `GYM_VAPID_PRIVATE` | ключи Web Push; без них уведомления об отдыхе отключены | `~/gym-host/api/push.env` |
 | `NODE_ENV` | `production` | unit |
 
 Секретов в репозитории и в документации нет.
