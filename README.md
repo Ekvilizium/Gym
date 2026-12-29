@@ -1,6 +1,8 @@
 # Gym
 
-[Открыть веб-дневник](https://ekvilizium.github.io/Gym/next/)
+[Открыть Gym](https://gymforme.duckdns.org/) · [Исходники и установка на Ubuntu](https://github.com/Ekvilizium/Gym/tree/ubuntu-local)
+
+Актуальная серверная версия находится в ветке `ubuntu-local`. Она использует Google Identity Services, Fastify и локальную базу PostgreSQL 16. Ветки `main` и `engine-next` сохраняют прежнюю сборку для GitHub Pages.
 
 ## Веб-версия 29.0.0
 
